@@ -18,20 +18,29 @@ Setiap aksara punya bacaan di bawahnya: ejaan kira-kira ala Indonesia, pinyin, a
 
 ## Mesin terjemahan
 
-Dicoba berurutan sampai ada yang menjawab:
-
 1. **Frasa siap pakai.** Seketika dan tanpa internet.
-2. **AI** lewat `/api/translate`. Paling luwes, mengerti bahasa santai dan salah ketik.
-3. **Penerjemah bawaan HP** (Chrome Translator API). Tanpa internet setelah paketnya diunduh dari Pengaturan. Android mulai Chrome 161 di HP yang mendukung; iPhone belum ada.
-4. **MyMemory.** Cadangan gratis, sekitar 5.000 karakter per hari. Bisa dimatikan di Pengaturan.
+2. **Paket offline.** Kalimat bebas diterjemahkan di HP, tanpa internet, akun, atau kunci.
+3. **AI** lewat `/api/translate`, kalau kamu memasang kunci. Saat ada internet, AI didahulukan; kalau macet, paket offline menggantikan.
+4. **Penerjemah bawaan Chrome** (Translator API), di HP yang memilikinya.
+5. **MyMemory.** Cadangan gratis, sekitar 5.000 karakter per hari. Bisa dimatikan di Pengaturan.
 
-Tanpa sinyal, aplikasi tetap terbuka. Frasa, simpanan, riwayat, kartu, dan nomor darurat bisa dipakai. Foto dan kalimat baru butuh internet, kecuali penerjemah bawaan HP sudah diunduh.
+## Paket offline
 
-## Menyalakan AI
+Buka aplikasi lewat Wi-Fi, ketuk **Unduh paket offline** (1,08 GB), tunggu sampai kartunya hilang. Unduhan bisa dijeda dan dilanjutkan, dan tiap potongan 16 MB dicek dengan SHA-256.
+
+- Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. iPhone kemungkinan besar tidak kuat.
+- Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Kecepatan di HP belum diukur.
+- Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
+- Model sekecil ini sering meleset di istilah kerja dan Taiwan, jadi `src/lib/istilah.ts` mengirim istilah yang cocok bersama kalimatnya. Isinya kata yang terbukti salah saat diuji tanpa bantuan. Jam dan harga percakapan seperti 六點半 dan 三百五 diubah ke angka lebih dulu.
+- Hasil diberi peringatan kalau angka, hari, atau larangan dari kalimat asal tidak muncul.
+
+Yang tetap butuh internet: tab Foto dan, di Chrome Android, tombol mikrofon. Tanpa sinyal, pakai mikrofon di keyboard atau ketik.
+
+## Menyalakan AI (tidak wajib)
 
 Cara termudah: buat kunci gratis di [console.groq.com/keys](https://console.groq.com/keys), buka **Pengaturan** di aplikasi, lalu tempel. Kunci langsung dicoba dan hanya disimpan di HP itu. Paket gratisnya [100 permintaan per hari per model](https://console.groq.com/docs/rate-limits); teks memakai tiga model bergantian, foto memakai satu.
 
-Tanpa AI, kalimat bebas memakai mesin cadangan dan fitur Foto tidak jalan.
+Tanpa AI, kalimat bebas memakai paket offline atau mesin cadangan, dan fitur Foto tidak jalan.
 
 ## Memasang di Vercel
 
@@ -58,6 +67,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # tes logika dan server
 npm run build && npm run e2e   # tes alur di Chrome
+MODEL=/lokasi/model.gguf node e2e/offline.mjs   # tes paket offline dengan model asli
 ```
 
 Variabel yang tersedia ada di `.env.example`.
@@ -65,7 +75,8 @@ Variabel yang tersedia ada di `.env.example`.
 ## Privasi
 
 - Riwayat, simpanan, dan kartu hanya ada di browser kamu.
-- Teks dan foto dikirim ke penyedia model AI yang kamu pasang saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya, dan kunci Groq-mu hanya diteruskan.
+- Dengan paket offline dan tanpa kunci AI, teks yang diterjemahkan tidak keluar dari HP.
+- Kalau memakai AI, teks dan foto dikirim ke penyedia model AI yang kamu pasang saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya, dan kunci Groq-mu hanya diteruskan.
 - Input suara memakai layanan browser, yang bisa mengirim rekaman ke Google atau Apple.
 - Tutupi nomor paspor, rekening, atau ARC sebelum memotret dokumen.
 
@@ -94,4 +105,4 @@ Menambah frasa cukup satu baris di `src/data/phrases.ts`; cara bacanya dibuat ot
 - [Alamat Sheipa Leisure Farm, 工商時報](https://www.ctee.com.tw/news/20260717701963-431207)
 - Kurs: [Rates By Exchange Rate API](https://www.exchangerate-api.com)
 
-Pustaka: React, pinyin-pro, opencc-js, Lucide. Huruf Overpass berlisensi OFL (`src/fonts/OFL.txt`).
+Pustaka: React, wllama, pinyin-pro, opencc-js, Lucide. Huruf Overpass berlisensi OFL (`src/fonts/OFL.txt`).

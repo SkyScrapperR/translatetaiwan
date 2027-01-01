@@ -1,6 +1,6 @@
 export type Lang = 'id' | 'zh' | 'en'
 export type Tone = 'umum' | 'tamu' | 'atasan' | 'teman'
-export type Engine = 'frasa' | 'ai' | 'hp' | 'mymemory'
+export type Engine = 'frasa' | 'ai' | 'paket' | 'hp' | 'mymemory'
 export type ReadingMode = 'indo' | 'pinyin' | 'zhuyin'
 
 export interface Translation {

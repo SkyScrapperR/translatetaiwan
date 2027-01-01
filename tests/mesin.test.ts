@@ -98,4 +98,34 @@ describe('urutan mesin', () => {
     await expect(translate(req)).rejects.toBeTruthy()
     expect(fetchMock.mock.calls.every(([u]) => u === '/api/translate')).toBe(true)
   })
+  describe('dengan paket offline terpasang', () => {
+    const lokal = vi.fn()
+    beforeEach(() => {
+      lokal.mockReset().mockResolvedValue('後天我休假。')
+      vi.doMock('../src/lib/lokal', () => ({ lokalSiap: () => true, siapkan: async () => {}, terjemahLokal: lokal }))
+    })
+    afterEach(() => vi.doUnmock('../src/lib/lokal'))
+    it('tanpa kunci AI, semuanya di HP dan tidak ada yang dikirim keluar', async () => {
+      const { translate } = await load()
+      const t = await translate(req)
+      expect(t).toMatchObject({ engine: 'paket', text: '後天我休假。' })
+      expect(t.perluKunci).toBeUndefined()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+    it('ada kunci dan internet: AI dulu, paket menggantikan saat AI macet', async () => {
+      fetchMock.mockResolvedValueOnce(json({ translation: '後天我放假' }))
+      const { translate, setState } = await load()
+      setState({ kunciGroq: 'gsk_x' })
+      expect(await translate(req)).toMatchObject({ engine: 'ai' })
+      expect(lokal).not.toHaveBeenCalled()
+      fetchMock.mockRejectedValueOnce(new DOMException('lama', 'TimeoutError'))
+      expect(await translate(req)).toMatchObject({ engine: 'paket' })
+    })
+    it('paket gagal jalan saat offline: pesannya soal memori, bukan soal internet', async () => {
+      nav.onLine = false
+      lokal.mockRejectedValue(new Error('habis'))
+      const { translate } = await load()
+      await expect(translate(req)).rejects.toThrow(/memorinya/)
+    })
+  })
 })

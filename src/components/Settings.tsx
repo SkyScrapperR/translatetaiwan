@@ -4,7 +4,9 @@ import { canListen, hasVoice, speak } from '../lib/speech'
 import { checkKey, testAi } from '../lib/engine'
 import { DEFAULTS, setState, useStore } from '../lib/store'
 import type { Lang, ReadingMode } from '../lib/types'
+import { usePaket } from '../lib/paket'
 import { Dialog } from './Dialog'
+import { Paket } from './Paket'
 
 const MODES: [ReadingMode, string, string][] = [
   ['indo', 'Ala Indonesia', 'ching wen'],
@@ -13,11 +15,12 @@ const MODES: [ReadingMode, string, string][] = [
 ]
 const PAIRS: [Lang, Lang][] = [['id', 'zh'], ['zh', 'id'], ['en', 'zh'], ['zh', 'en']]
 
-function Offline() {
-  const [state, set] = useState<'cek' | 'tidak-ada' | 'perlu-unduh' | 'siap' | 'unduh' | 'gagal'>('cek')
+/** Penerjemah bawaan Chrome, lebih kecil dari paket offline. Hanya tampil di HP yang memilikinya. */
+function Bawaan() {
+  const [state, set] = useState<'tidak-ada' | 'perlu-unduh' | 'siap' | 'unduh' | 'gagal'>('tidak-ada')
   const [p, setP] = useState(0)
   useEffect(() => {
-    if (!deviceSupported()) return set('tidak-ada')
+    if (!deviceSupported()) return
     void Promise.all(PAIRS.map(([a, b]) => deviceState(a, b))).then((all) =>
       set(all.every((x) => x === 'siap') ? 'siap' : all[0] === 'tidak-ada' ? 'tidak-ada' : 'perlu-unduh'),
     )
@@ -34,13 +37,12 @@ function Offline() {
       set('gagal')
     }
   }
+  if (state === 'tidak-ada') return null
   return (
     <section>
-      <h3>Terjemahan tanpa internet</h3>
-      {state === 'cek' && <p>Memeriksa HP…</p>}
-      {state === 'siap' && <p>Siap. Kalimat bebas bisa diterjemahkan tanpa sinyal.</p>}
-      {state === 'tidak-ada' && <p>Browser ini belum punya penerjemah bawaan. Di Android, fitur ini mulai tersedia di Chrome 161 pada HP yang mendukung. Semua frasa, simpanan, dan riwayat tetap bisa dibuka tanpa sinyal.</p>}
-      {state === 'perlu-unduh' && <><p>HP ini mendukung. Unduh paket bahasanya sekali, sebaiknya lewat Wi-Fi.</p><button type="button" className="kedua" onClick={() => void get()}>Unduh paket bahasa</button></>}
+      <h3>Penerjemah bawaan Chrome</h3>
+      {state === 'siap' && <p>Siap. Dipakai tanpa sinyal kalau paket offline belum terpasang.</p>}
+      {state === 'perlu-unduh' && <><p>HP ini punya penerjemah bawaan yang ukurannya kecil. Mutunya di bawah paket offline.</p><button type="button" className="kedua" onClick={() => void get()}>Unduh bahasa</button></>}
       {state === 'unduh' && <><p>Mengunduh, jangan tutup aplikasi.</p><progress value={p} max={1} aria-label="Kemajuan unduhan" /></>}
       {state === 'gagal' && <><p>Unduhan gagal. Cek Wi-Fi dan sisa memori HP.</p><button type="button" className="kedua" onClick={() => void get()}>Coba lagi</button></>}
     </section>
@@ -70,7 +72,7 @@ function Ai() {
 
   return (
     <section className="ai">
-      <h3>Terjemahan AI</h3>
+      <h3>Terjemahan AI saat ada internet (tidak wajib)</h3>
       {kunciGroq && !ganti ? (
         <div className="tombol">
           <p>{busy ? 'Mencoba kunci…' : 'Memakai kunci Groq-mu.'}</p>
@@ -107,10 +109,13 @@ function Ai() {
 
 export function Settings({ onClose }: { onClose(): void }) {
   const s = useStore()
+  const paket = usePaket()
   const [msg, setMsg] = useState('')
   const [yakin, setYakin] = useState(false)
   return (
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
+      <Paket />
+      {paket.fase !== 'siap' && <Bawaan />}
       <Ai />
 
       <fieldset className="pilihan tegak">
@@ -138,11 +143,9 @@ export function Settings({ onClose }: { onClose(): void }) {
 
       <section>
         <h3>Mesin cadangan</h3>
-        <label className="sakelar"><input type="checkbox" checked={s.utamakanHp} onChange={(e) => setState({ utamakanHp: e.target.checked })} /><span>Utamakan penerjemah di HP, lebih privat tapi kurang luwes</span></label>
+        <label className="sakelar"><input type="checkbox" checked={s.utamakanHp} onChange={(e) => setState({ utamakanHp: e.target.checked })} /><span>Saat ada internet, tetap utamakan penerjemah di HP. Teks tidak dikirim ke mana pun.</span></label>
         <label className="sakelar"><input type="checkbox" checked={s.pakaiMyMemory} onChange={(e) => setState({ pakaiMyMemory: e.target.checked })} /><span>Boleh pakai MyMemory kalau mesin lain gagal. Teks dikirim ke layanan luar.</span></label>
       </section>
-
-      <Offline />
 
       <section>
         <h3>Data di HP ini</h3>

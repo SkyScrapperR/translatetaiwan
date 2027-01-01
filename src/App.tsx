@@ -61,7 +61,7 @@ export function App() {
           <img src="/icon.svg" alt="" width="30" height="30" />
           <span>Translate Taiwan</span>
         </a>
-        {!online && <span className="status" role="status">Tanpa internet</span>}
+        {!online && <span className="status" role="status">Offline</span>}
         <nav aria-label="Menu utama">
           {TABS.map(([k, nama, Icon]) => (
             <a key={k} href={'#' + k} aria-current={tab === k ? 'page' : undefined}>

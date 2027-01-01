@@ -172,7 +172,7 @@ await uji('tanpa internet: aplikasi terbuka lagi, frasa dan simpanan tetap ada',
   await ctx.setOffline(true)
   await p.goto(URL_ + '#terjemah')
   await p.reload()
-  await p.getByText('Tanpa internet').waitFor()
+  await p.locator('.status').getByText('Offline').waitFor()
   await p.fill('textarea', 'Ini cara pakainya bagaimana?')
   await p.keyboard.press('Enter')
   await p.waitForSelector('.hasil .bunyi')

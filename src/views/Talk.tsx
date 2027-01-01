@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ArrowDownUp, Keyboard, Mic, SendHorizontal, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
 import { Reading } from '../components/Sign'
-import { translate } from '../lib/engine'
+import { hangatkan, translate } from '../lib/engine'
 import { listen, primeSpeech, speak, stopSpeaking, type Listening } from '../lib/speech'
 import { addHistory, setState, useStore } from '../lib/store'
 import { LANGS, type Lang, type Translation } from '../lib/types'
@@ -117,6 +117,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
     mic.current?.cancel()
     setErr(null)
     setInterim('')
+    hangatkan()
     primeSpeech()
     setAktif(who)
     mic.current = listen(who === 'saya' ? saya : dia, {

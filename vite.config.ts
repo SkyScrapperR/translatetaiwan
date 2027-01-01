@@ -10,8 +10,9 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_, bundle) {
       const pub = readdirSync('public')
-      // Kamus konversi 1 MB hanya dipakai mesin cadangan yang memang butuh internet.
-      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !/STPhrases|TWPhrases/.test(f))
+      // Mesin penerjemah 10 MB hanya disimpan di HP yang memasang paket offline, lihat src/sw.js.
+      const mesin = Object.keys(bundle).filter((f) => f.endsWith('.wasm')).map((f) => '/' + f)
+      const built = Object.keys(bundle).filter((f) => !/\.(map|wasm)$/.test(f))
       const files = ['/', ...built.filter((f) => f !== 'index.html'), ...pub].map((f) => (f === '/' ? f : '/' + f))
       const hash = createHash('sha256')
       for (const f of Object.values(bundle)) hash.update(f.type === 'chunk' ? f.code : f.source)
@@ -21,7 +22,7 @@ function serviceWorker(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: src.replace('__VERSI__', hash.digest('hex').slice(0, 12)).replace("'__FILES__'", JSON.stringify(files)),
+        source: src.replace('__VERSI__', hash.digest('hex').slice(0, 12)).replace("'__FILES__'", JSON.stringify(files)).replace("'__MESIN__'", JSON.stringify(mesin)),
       })
     },
   }

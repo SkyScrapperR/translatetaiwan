@@ -1,11 +1,22 @@
 const CACHE = 'tt-__VERSI__'
 const FILES = '__FILES__'
+const MESIN = '__MESIN__'
+
+/** HP yang sudah memasang paket offline harus tetap punya mesinnya setelah aplikasi diperbarui. */
+async function bawaMesin(cache) {
+  const lama = (await Promise.all((await caches.keys()).filter((k) => k.startsWith('tt-')).map(async (k) => (await caches.open(k)).keys()))).flat()
+  if (!lama.some((r) => r.url.endsWith('.wasm'))) return
+  for (const f of MESIN) {
+    const ada = await caches.match(f)
+    await (ada ? cache.put(f, ada) : cache.add(f))
+  }
+}
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => bawaMesin(c)))
       .then(() => self.skipWaiting()),
   )
 })

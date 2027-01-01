@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ArrowLeftRight, Mic, Square, X } from 'lucide-react'
+import { Paket } from '../components/Paket'
 import { Result } from '../components/Result'
 import type { ShowData } from '../components/Show'
-import { MAX_CHARS, translate, TranslateError } from '../lib/engine'
+import { balikLokal, hangatkan, MAX_CHARS, translate, TranslateError } from '../lib/engine'
+import type { Tahap } from '../lib/lokal'
 import { similarPhrases } from '../lib/match'
 import { canListen, listen, primeSpeech, type Listening } from '../lib/speech'
 import { addHistory, useStore } from '../lib/store'
@@ -32,6 +34,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
   const { text, from, to, tone, result } = draft
   const { riwayat } = useStore()
   const [busy, setBusy] = useState(false)
+  const [tahap, setTahap] = useState<Tahap | null>(null)
   const [error, setError] = useState<{ msg: string; kode?: string } | null>(null)
   const [mic, setMic] = useState<Listening | null>(null)
   const [semua, setSemua] = useState(false)
@@ -61,12 +64,21 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     abort.current?.abort()
     const c = (abort.current = new AbortController())
     setBusy(true)
+    setTahap(null)
     setError(null)
     set({ text: input, ...dir, result: null })
     try {
-      const t = await translate({ text: clean, ...dir, tone, signal: c.signal })
+      const t = await translate({ text: clean, ...dir, tone, signal: c.signal, onTahap: setTahap })
       set({ result: t })
       addHistory(t)
+      if (t.engine === 'paket') {
+        void balikLokal(t, c.signal).then((back) => {
+          if (!back || c.signal.aborted) return
+          const lengkap = { ...t, back }
+          setDraft((d) => (d.result === t ? { ...d, result: lengkap } : d))
+          addHistory(lengkap)
+        })
+      }
     } catch (e) {
       if (c.signal.aborted) return
       setError({ msg: e instanceof Error ? e.message : 'Gagal menerjemahkan.', kode: e instanceof TranslateError ? e.kode : undefined })
@@ -78,6 +90,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
   function startMic(dir = { from, to }) {
     if (mic) return mic.stop()
     setError(null)
+    hangatkan()
     primeSpeech()
     set({ ...dir, text: '', result: null })
     const l = listen(dir.from, {
@@ -155,6 +168,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
               placeholder={mic ? (from === 'zh' ? '請說…' : from === 'en' ? 'Listening…' : 'Mendengarkan…') : CONTOH[from]}
               aria-label={`Teks ${LANGS[from].nama}`}
               enterKeyHint="go"
+              onFocus={hangatkan}
               onChange={(e) => {
                 if (busy) stopAll()
                 setError(null)
@@ -220,7 +234,8 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
       </div>
 
       <div className="kolom" aria-live="polite">
-        {busy && <div className="papan tunggu" role="status"><span className="sr">Menerjemahkan</span><svg viewBox="0 0 300 60" aria-hidden="true"><path d="M10 45L55 15L85 36L130 8L165 40L200 22L240 46L290 18" pathLength="1" /></svg></div>}
+        {busy && tahap && 'teks' in tahap && <p className="papan sementara" lang={LANGS[to].html}>{tahap.teks}</p>}
+        {busy && !(tahap && 'teks' in tahap) && <div className="papan tunggu" role="status"><span className={tahap ? undefined : 'sr'}>{tahap ? 'Menyiapkan penerjemah di HP…' : 'Menerjemahkan'}</span><svg viewBox="0 0 300 60" aria-hidden="true"><path d="M10 45L55 15L85 36L130 8L165 40L200 22L240 46L290 18" pathLength="1" /></svg></div>}
         {error && (
           <div className="pesan salah" role="alert">
             <span>{error.msg}</span>
@@ -228,6 +243,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
           </div>
         )}
         {result && <Result t={result} onShow={onShow} onReply={reply} onSettings={onSettings} />}
+        <Paket utama />
         {list.length > 0 && (
           <section className="riwayat">
             <h2>Terakhir diterjemahkan</h2>

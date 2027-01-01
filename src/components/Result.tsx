@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
+import { kataHilang } from '../lib/cek'
+import { angkaJelas } from '../lib/istilah'
 import { missingNumbers } from '../lib/numbers'
 import { speak } from '../lib/speech'
 import { isSaved, toggleSaved, useStore } from '../lib/store'
@@ -10,7 +12,8 @@ import { Sign } from './Sign'
 const MESIN: Record<Engine, string> = {
   frasa: 'Frasa siap pakai',
   ai: 'Diterjemahkan AI',
-  hp: 'Diterjemahkan di HP, tanpa internet',
+  paket: 'Diterjemahkan di HP ini, tanpa internet',
+  hp: 'Diterjemahkan Chrome di HP, tanpa internet',
   mymemory: 'Diterjemahkan MyMemory, mesin cadangan. Cek artinya sebelum dipakai.',
 }
 
@@ -38,7 +41,8 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
     }
   }
   const saved = isSaved(s, t)
-  const missing = t.engine === 'frasa' ? [] : missingNumbers(t.source, t.text)
+  const missing = t.engine === 'frasa' ? [] : missingNumbers(t.from === 'zh' ? angkaJelas(t.source) : t.source, t.text)
+  const kata = t.engine === 'frasa' ? [] : kataHilang(t.source, t.from, t.text, t.to)
   return (
     <article className="hasil">
       <Sign text={t.text} lang={t.to} bacaan={bacaan} />
@@ -57,6 +61,11 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
       {missing.length > 0 && (
         <p className="pesan awas" role="alert">
           <TriangleAlert /> <span>Angka {missing.map(rupa).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
+        </p>
+      )}
+      {kata.length > 0 && (
+        <p className="pesan awas" role="alert">
+          <TriangleAlert /> <span>Kata {kata.map((k) => `“${k}”`).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
         </p>
       )}
       {t.perluKunci && (

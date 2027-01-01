@@ -1,4 +1,5 @@
 import { deviceState, deviceTranslate } from './device'
+import { lokalSiap, siapkan, terjemahLokal, type Tahap } from './lokal'
 import { exactPhrase } from './match'
 import { getState } from './store'
 import type { Engine, Lang, Tone, Translation } from './types'
@@ -15,9 +16,18 @@ export interface Request {
   to: Lang
   tone: Tone
   signal?: AbortSignal
+  /** Kemajuan penerjemah di HP: sedang dimuat, atau teks yang sudah jadi sebagian. */
+  onTahap?(t: Tahap): void
 }
 
 export const MAX_CHARS = 1000
+const punyaKunci = () => !!(getState().kunciGroq || getState().pin)
+
+/** Mulai memuat paket offline begitu pengguna mau menulis atau bicara, supaya hasil pertama tidak lama. */
+export function hangatkan() {
+  if (lokalSiap() && (!navigator.onLine || getState().utamakanHp || !punyaKunci())) void siapkan().catch(() => {})
+}
+
 // Kalau server bilang AI belum dipasang, jangan tanya lagi terus-menerus.
 let aiOffUntil = 0
 export const aiRejected = () => Date.now() < aiOffUntil
@@ -47,12 +57,12 @@ export async function testAi(): Promise<{ ok: true; hasil: string } | { ok: fals
   }
 }
 
-async function viaAi(r: Request): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
+async function viaAi(r: Request, batasMs = 20_000): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: aiHeaders(),
     body: JSON.stringify({ text: r.text, from: r.from, to: r.to, tone: r.tone }),
-    signal: AbortSignal.any([...(r.signal ? [r.signal] : []), AbortSignal.timeout(20_000)]),
+    signal: AbortSignal.any([...(r.signal ? [r.signal] : []), AbortSignal.timeout(batasMs)]),
   })
   if (res.status === 401) throw new TranslateError('pin', 'AI belum aktif. Tempel kunci Groq di Pengaturan.')
   if (!res.ok) {
@@ -92,6 +102,7 @@ export async function translate(r: Request): Promise<Translation> {
   const online = navigator.onLine
   let pinError: TranslateError | undefined
   let tanpaAi = false
+  const adaPaket = lokalSiap()
 
   const ai = async () => {
     if (!online) return
@@ -100,11 +111,20 @@ export async function translate(r: Request): Promise<Translation> {
       return
     }
     try {
-      return done('ai', await viaAi({ ...r, text }))
+      // Sinyal di gunung sering tersambung tapi macet. Kalau ada paket offline, jangan menunggu lama.
+      return done('ai', await viaAi({ ...r, text }, adaPaket ? 7_000 : 20_000))
     } catch (e) {
       if (r.signal?.aborted) throw e
       if (e instanceof TranslateError) pinError = e
       tanpaAi = !!pinError || aiRejected()
+    }
+  }
+  const paket = async () => {
+    if (!adaPaket) return
+    try {
+      return done('paket', { text: await terjemahLokal(text, r.from, r.to, { tone: r.tone, signal: r.signal, onTahap: r.onTahap }) })
+    } catch (e) {
+      if (r.signal?.aborted) throw e
     }
   }
   const hp = async () => {
@@ -131,15 +151,20 @@ export async function translate(r: Request): Promise<Translation> {
   // Tanpa internet, hasil lama untuk kalimat yang sama lebih berguna daripada pesan gagal.
   const past = () => s.riwayat.find((h) => h.source === text && h.from === r.from && h.to === r.to)
 
-  for (const step of s.utamakanHp ? [hp, ai, mm] : [ai, hp, mm]) {
+  for (const step of s.utamakanHp || (adaPaket && !punyaKunci()) ? [paket, hp, ai, mm] : [ai, paket, hp, mm]) {
     const out = await step()
     if (r.signal?.aborted) throw new DOMException('dibatalkan', 'AbortError')
-    if (out) return tanpaAi ? { ...out, perluKunci: true } : out
+    if (out) return tanpaAi && out.engine === 'mymemory' ? { ...out, perluKunci: true } : out
   }
   const old = past()
   if (old) return old
   if (pinError) throw pinError
   throw online
     ? new TranslateError('gagal', 'Semua mesin terjemahan sedang tidak menjawab. Coba lagi, atau pakai frasa di bawah.')
-    : new TranslateError('offline', 'Tidak ada internet. Frasa siap pakai tetap bisa dibuka di tab Frasa.')
+    : new TranslateError('offline', adaPaket ? 'Penerjemah di HP gagal jalan. Tutup aplikasi lain supaya memorinya lega, lalu coba lagi.' : 'Tidak ada internet. Saat ada Wi-Fi, unduh paket offline supaya kalimat bebas bisa diterjemahkan. Frasa siap pakai tetap bisa dibuka di tab Frasa.')
+}
+
+/** Terjemahan balik dari paket offline, dikerjakan belakangan supaya hasil utama tidak tertunda. */
+export async function balikLokal(t: Translation, signal?: AbortSignal): Promise<string | undefined> {
+  return lokalSiap() ? terjemahLokal(t.text, t.to, t.from, { signal }).catch(() => undefined) : undefined
 }

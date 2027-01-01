@@ -139,6 +139,7 @@ select option { color: #14302c; background: #fff; }
 .tunggu { display: grid; place-items: center; min-height: 8.5rem; }
 .tunggu svg { width: 15rem; height: 3rem; }
 .tunggu path { fill: none; stroke: var(--emas); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: .35 1; animation: mendaki 1.3s linear infinite; }
+.sementara { min-height: 8.5rem; font-size: 1.6rem; font-weight: 600; line-height: 1.4; }
 @keyframes mendaki { from { stroke-dashoffset: .35; } to { stroke-dashoffset: -1; } }
 
 /* Hasil */
@@ -165,6 +166,10 @@ select option { color: #14302c; background: #fff; }
 .saran li button:hover, .riwayat li button:hover, .daftar li button:hover { background: var(--muka-2); }
 .saran li span:last-child, .riwayat li span:last-child { color: var(--biru); font-weight: 600; font-size: 1.0625rem; }
 .riwayat li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.paket { display: grid; gap: .7rem; justify-items: start; background: var(--muka); border-radius: 12px; padding: 1rem; }
+.paket p { text-wrap: pretty; }
+.paket .pesan, .pengaturan progress { width: 100%; }
 
 /* Ngobrol */
 .isi.ngobrol { padding: 0 .75rem calc(var(--nav) + .6rem + env(safe-area-inset-bottom)); gap: 0; min-height: 0; align-content: stretch; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); max-width: 44rem; }
@@ -261,7 +266,7 @@ dialog::backdrop { background: rgb(8 18 28 / .6); }
 .dialog form { display: grid; gap: .9rem; }
 .pengaturan section { display: grid; gap: .6rem; justify-items: start; padding-top: 1rem; border-top: 1px solid var(--batas); }
 .pengaturan section > .isian, .pengaturan section > form, .pengaturan section > .pesan, .pengaturan details { width: 100%; }
-.pengaturan .ai { border-top: 0; padding-top: 0; }
+.pengaturan section:first-of-type { border-top: 0; padding-top: 0; }
 .pengaturan .ai .tombol > p { flex: 1 1 10rem; font-weight: 600; }
 .pengaturan summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9375rem; color: var(--tinta-2); text-decoration: underline; text-underline-offset: .2em; }
 .pilihan.tegak legend { float: none; width: 100%; padding-bottom: .5rem; font-weight: 700; font-size: 1rem; color: inherit; }
