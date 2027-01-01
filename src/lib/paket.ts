@@ -108,7 +108,7 @@ async function ambil(dir: FileSystemDirectoryHandle, i: number, signal: AbortSig
         await w.close()
       } catch (e) {
         await w.abort().catch(() => {})
-        throw (e as DOMException).name === 'QuotaExceededError' ? new Gagal('Memori HP penuh. Kosongkan sekitar 1,5 GB, lalu lanjutkan.') : e
+        throw (e as DOMException).name === 'QuotaExceededError' ? new Gagal('Ruang penyimpanan HP penuh. Kosongkan sekitar 1,5 GB, lalu lanjutkan.') : e
       }
       return
     } catch (e) {
@@ -138,7 +138,7 @@ export async function unduhPaket(): Promise<void> {
     const berjalan = new Map<number, number>(ada.map((f, i) => [i, f?.size ?? 0]))
     const bytes = () => [...berjalan.values()].reduce((a, b) => a + b, 0)
     const { quota = Infinity, usage = 0 } = await navigator.storage.estimate()
-    if (quota - usage < TOTAL - bytes() + 50e6) throw new Gagal('Memori HP tidak cukup. Kosongkan sekitar 1,5 GB, lalu coba lagi.')
+    if (quota - usage < TOTAL - bytes() + 50e6) throw new Gagal('Ruang penyimpanan HP tidak cukup. Kosongkan sekitar 1,5 GB, lalu coba lagi.')
     await navigator.storage.persist?.().catch(() => false)
     layar = await navigator.wakeLock?.request('screen').catch(() => undefined)
     await simpanMesin()

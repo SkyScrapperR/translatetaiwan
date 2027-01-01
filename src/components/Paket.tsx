@@ -35,12 +35,12 @@ export function Paket({ utama = false }: { utama?: boolean }) {
       {p.fase === 'gagal' && (
         <>
           <p className="pesan salah" role="alert">{p.pesan}</p>
-          <button type="button" className="utama" onClick={unduh}>Lanjutkan unduhan</button>
+          <button type="button" className="utama" onClick={unduh}>{p.bytes > 0 ? 'Lanjutkan unduhan' : 'Coba lagi'}</button>
         </>
       )}
       {p.fase === 'siap' && tutup && (
         <>
-          <p className="pesan awas">Terakhir kali, aplikasi tertutup saat memuat paket ini. Biasanya karena memori HP penuh. Tutup aplikasi lain dulu, lalu nyalakan lagi.</p>
+          <p className="pesan awas">Terakhir kali, aplikasi tertutup saat memuat paket ini. Biasanya karena RAM HP penuh. Tutup aplikasi lain dulu, lalu nyalakan lagi.</p>
           <button type="button" className="utama" onClick={() => { maafkan(); setTutup(false) }}>Nyalakan lagi</button>
         </>
       )}
