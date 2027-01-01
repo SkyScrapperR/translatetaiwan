@@ -42,6 +42,9 @@ export function App() {
   const [show, setShow] = useState<ShowData | null>(null)
   const [settings, setSettings] = useState(false)
   const [kiriman, setKiriman] = useState<File | null>(null)
+  // Foto yang sudah dibaca tidak hilang saat pindah tab, karena membacanya ulang lama.
+  const [pernahFoto, setPernahFoto] = useState(tab === 'foto')
+  if (tab === 'foto' && !pernahFoto) setPernahFoto(true)
   const online = useOnline()
 
   useEffect(() => {
@@ -90,7 +93,7 @@ export function App() {
         <h1 className="sr">{TABS.find(([k]) => k === tab)![1]}</h1>
         {tab === 'terjemah' && <Translate draft={draft} setDraft={setDraft} onShow={setShow} onSettings={() => setSettings(true)} />}
         {tab === 'ngobrol' && <Talk messages={messages} setMessages={setMessages} />}
-        {tab === 'foto' && <Photo kiriman={kiriman} onKiriman={() => setKiriman(null)} onShow={setShow} onSettings={() => setSettings(true)} />}
+        {pernahFoto && <Photo aktif={tab === 'foto'} kiriman={kiriman} onKiriman={() => setKiriman(null)} onShow={setShow} onSettings={() => setSettings(true)} />}
         {tab === 'frasa' && <Phrases onShow={setShow} onOpen={openTranslation} />}
         {tab === 'saku' && <Pocket onShow={setShow} />}
       </main>

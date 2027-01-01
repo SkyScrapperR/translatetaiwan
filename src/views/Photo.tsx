@@ -5,6 +5,7 @@ import { PaketMini } from '../components/Paket'
 import type { ShowData } from '../components/Show'
 import { useReader } from '../components/Sign'
 import { TranslateError } from '../lib/engine'
+import { longgarkan } from '../lib/lokal'
 import { paketDiperiksa, paketSiap, usePaket } from '../lib/paket'
 import { readPhoto, shrink, type PhotoItem, type PhotoResult } from '../lib/photo'
 import { setState, useStore, type Pantangan } from '../lib/store'
@@ -55,7 +56,7 @@ export function orderText(picked: { zh: string; n: number }[], takeaway: boolean
   ].join('\n')
 }
 
-export function Photo({ onShow, onSettings, kiriman, onKiriman }: { onShow(d: ShowData): void; onSettings(): void; kiriman?: File | null; onKiriman?(): void }) {
+export function Photo({ aktif, onShow, onSettings, kiriman, onKiriman }: { aktif: boolean; onShow(d: ShowData): void; onSettings(): void; kiriman?: File | null; onKiriman?(): void }) {
   const { pantangan, kunciGroq, pin, utamakanHp } = useStore()
   const reader = useReader()
   const paket = usePaket()
@@ -151,6 +152,8 @@ export function Photo({ onShow, onSettings, kiriman, onKiriman }: { onShow(d: Sh
   const input = (capture: boolean) => (
     <input
       type="file"
+      // Kamera butuh memori besar. Di HP kecil, Android bisa menutup aplikasi ini kalau modelnya masih dimuat.
+      onClick={() => capture && longgarkan()}
       accept="image/*"
       {...(capture ? { capture: 'environment' as const } : {})}
       onChange={(e) => {
@@ -160,6 +163,7 @@ export function Photo({ onShow, onSettings, kiriman, onKiriman }: { onShow(d: Sh
     />
   )
 
+  if (!aktif) return null
   return (
     <>
       <div className="kolom">

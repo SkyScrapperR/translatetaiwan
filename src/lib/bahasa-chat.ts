@@ -176,11 +176,53 @@ export function jamMandarin(id: string): [string, string][] {
   })
 }
 
+/** "meja 4" pernah menjadi 四人桌 (meja untuk empat orang), jadi nomor meja dan kamar ditulis lengkap. */
+export const nomorMandarin = (id: string): [string, string][] =>
+  [...id.matchAll(/(?<!\p{L})(meja|kamar)(?: nomor| no\.?)? (\d{1,4})(?![\d.,:]*\d| *(?:orang|kursi))/giu)].map((m) => [m[0], m[2] + (m[1]!.toLowerCase() === 'meja' ? '號桌' : '號房')])
+
+const SATUAN: Record<string, number> = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9 }
+const TETAP: Record<string, number> = { sepuluh: 10, sebelas: 11, seratus: 100, seribu: 1000 }
+const KATA_ANGKA = `(?:${[...Object.keys(SATUAN), ...Object.keys(TETAP), 'belas', 'puluh', 'ratus', 'ribu', 'juta'].join('|')})`
+const DERET = new RegExp(`(?<![\\p{L}\\d-])${KATA_ANGKA}(?: ${KATA_ANGKA})+(?![\\p{L}-])`, 'giu')
+
+/** "empat puluh orang" pernah menjadi 四十分人. Angka dua kata ke atas ditulis dengan digit, kecuali deret seperti "dua tiga". */
+export function angkaDigit(id: string): string {
+  return id.replace(DERET, (s) => {
+    let juta = 0
+    let ribu = 0
+    let kini = 0
+    let satu: number | null = null
+    for (const k of s.toLowerCase().split(' ')) {
+      if (k in SATUAN) {
+        if (satu !== null) return s
+        satu = SATUAN[k]!
+      } else if (k in TETAP) {
+        if (satu !== null) return s
+        if (k === 'seribu') ribu += 1000
+        else kini += TETAP[k]!
+      } else if (k === 'belas' || k === 'puluh' || k === 'ratus') {
+        if (satu === null) return s
+        kini += k === 'belas' ? 10 + satu : satu * (k === 'puluh' ? 10 : 100)
+        satu = null
+      } else {
+        const n = kini + (satu ?? 0)
+        if (!n) return s
+        if (k === 'ribu') ribu += n * 1000
+        else juta += n * 1e6
+        kini = 0
+        satu = null
+      }
+    }
+    return String(juta + ribu + kini + (satu ?? 0))
+  })
+}
+
 export function bakukan(id: string): string {
-  return id
+  return angkaDigit(id)
     // Di Indonesia 28.500 berarti dua puluh delapan ribu, di Taiwan titik berarti pecahan.
     .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])/g, (n) => n.replaceAll('.', ''))
     .replace(/(?<![\d.,])(\d+(?:[.,]\d)?) ?(?:rb|ribu)(?!\p{L})(?! *\p{N})/giu, (_, n: string) => String(Math.round(+n.replace(',', '.') * 1000)))
+    .replace(/^(?:pak|bu|bapak|ibu)(?: sopir)?, +(?=\p{L})/iu, '')
     .replace(/^(?:kak|kakak|mas|mbak|bang|bro|sis|gan|min)[, ]+(?=\p{L})/iu, '')
     .replace(/(?:, *(?:kak|mas|mbak|bang|bro|sis|gan|min)| +(?:kak|mbak|bro|sis))(?=\s*[.?!]*$)/iu, '')
     .replace(/(?<!\p{L})(?:wk){2,}w?k?(?!\p{L})|(?<!\p{L})(?:he){2,}(?!\p{L})|(?<!\p{L})(?:ha){2,}h?(?!\p{L})/giu, '')
@@ -195,6 +237,10 @@ export function bakukan(id: string): string {
       if (k.endsWith('nya') && Object.hasOwn(BAKU, k.slice(0, -3))) return besar(w, BAKU[k.slice(0, -3)]!.replace(/^\S+/, '$&nya'))
       return w.replace(KERJA, '$1$2kan')
     })
+    // "kasih aku" berarti "beri aku", tetapi model membacanya sebagai kasih sayang.
+    .replace(/(?<!terima |\p{L})kasih(?= (?:aku|saya|kami|dia|ke|tahu|tamu|ini|itu|satu|\d))/giu, (k) => besar(k, 'beri'))
+    // "Ibuku guru" tanpa "adalah" dibaca sebagai dua orang.
+    .replace(/(?<!\p{L})((?:ibu|ayah|bapak|kakak|adik|istri|suami|pacar|teman)(?:ku|nya| saya| aku)|saya|aku|dia) (?=(?:seorang )?(?:guru|dokter|perawat|petani|mahasiswa|mahasiswi|pelajar|sopir|koki|pedagang|polisi|karyawan|pegawai|tukang|nelayan|orang) ?)/giu, '$1 adalah ')
     .replace(/ {2,}/g, ' ')
     // "Besok aku masuk jam 6" berarti mulai kerja, kecuali yang dibicarakan tamu.
     .replace(/(?<!\p{L})masuk(?= (?:jam|pukul|besok|lusa|hari|kalau)(?!\p{L}))/giu, (w, di: number, k: string) => (/(?:tamu|kamar|check|gaji|uang|rombongan)[^,.;!?]*$/i.test(k.slice(0, di)) ? w : 'masuk kerja'))
@@ -226,6 +272,8 @@ export const perjelasMandarin = (zh: string) =>
     .replace(new RegExp(`(${HAN}+|\\d+)\\s*(?:元|塊錢|塊(?!\\p{Script=Han}))`, 'gu'), (_, n: string) => `${angka(n)}元`)
     .replace(/(?<![請你您先稍我])等一下(?=\p{Script=Han})(?!再說)/gu, '待會')
     .replace(/找[你您]\s*((?:NT\$|\$)?\s*\d[\d,]*)\s*[元塊]?/g, '找零$1元給你')
+    // "手機號碼給我" meminta nomor lawan bicara, tetapi pernah menjadi "berikan nomor ponselku".
+    .replace(/(?<=^|[，。？！\s])(?!請|把|拿|交|傳|借|送|寄|還|幫|留|打|賣|介紹|發|都|再|先|也)(\p{Script=Han}{2,6})給我(?=[，。！]|$)/gu, '請把你的$1給我')
     .replace(/，把(?=[^，。！？了]*(?:[，。！？]|$))/g, '。請把')
 
 const HARI: Record<string, string> = { 一: 'Senin', 二: 'Selasa', 三: 'Rabu', 四: 'Kamis', 五: 'Jumat', 六: 'Sabtu', 日: 'Minggu', 天: 'Minggu' }

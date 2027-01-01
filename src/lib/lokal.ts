@@ -1,5 +1,6 @@
 import type { Wllama } from '@wllama/wllama'
-import { betulkanEjaan, istilah, mudahkan, pecah, rapikan, susunPerintah } from './istilah'
+import { terjemahBagian } from './alur'
+import { mudahkan, pecah } from './istilah'
 import { isiBerkas, paketSiap, wllamaUrl } from './paket'
 import { getState } from './store'
 import type { Lang, Tone } from './types'
@@ -88,6 +89,11 @@ export async function lepaskan() {
 }
 
 let sibuk = 0
+/** Melepas model sebelum membuka kamera, kecuali RAM-nya lega. Model dimuat lagi saat dibutuhkan. */
+export function longgarkan() {
+  const ram = (navigator as { deviceMemory?: number }).deviceMemory
+  if (mesin && !sibuk && !(ram && ram > 8)) void lepaskan()
+}
 if (typeof document !== 'undefined') {
   let t: ReturnType<typeof setTimeout> | undefined
   document.addEventListener('visibilitychange', () => {
@@ -115,22 +121,28 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
           hasil += bagian
           continue
         }
-        let mentah = ''
-        const alir = await w.createChatCompletion({
-          messages: [{ role: 'user', content: susunPerintah(bagian.trim(), from, to, sendiri) }],
-          max_tokens: 400,
-          temperature: 0,
-          stream: true,
-          abortSignal: o.signal,
+        const rapi = await terjemahBagian(bagian.trim(), from, to, {
+          sendiri,
+          sopan,
+          jalan: async (perintah, ulang) => {
+            o.signal?.throwIfAborted()
+            let mentah = ''
+            const alir = await w.createChatCompletion({
+              messages: [{ role: 'user', content: perintah }],
+              max_tokens: 400,
+              temperature: 0,
+              stream: true,
+              abortSignal: o.signal,
+            })
+            for await (const c of alir) {
+              mentah += c.choices[0]?.delta.content ?? ''
+              // Saat mengulang, hasil pertama tetap tampil sampai yang kedua selesai.
+              if (!ulang) o.onTahap?.({ teks: hasil + mentah })
+            }
+            o.signal?.throwIfAborted()
+            return mentah
+          },
         })
-        for await (const c of alir) {
-          mentah += c.choices[0]?.delta.content ?? ''
-          o.onTahap?.({ teks: hasil + mentah })
-        }
-        o.signal?.throwIfAborted()
-        let rapi = rapikan(mentah, bagian, to, sopan)
-        if (to === 'id') rapi = betulkanEjaan(rapi, istilah(bagian, from, to, sendiri))
-        if (to === 'zh') rapi = rapikan(await (await import('./tradisional')).toTaiwan(rapi), bagian, to, sopan)
         if (!rapi) throw new Error('hasil kosong')
         hasil += (hasil && to !== 'zh' && !/\s$/.test(hasil) ? ' ' : '') + rapi
       }

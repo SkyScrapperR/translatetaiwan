@@ -1,14 +1,14 @@
 import { BAHAN } from '../data/bahan'
 import { DUA_ARAH, ID_KE_ZH, ZH_KE_ID } from '../data/istilah'
 import { MASAKAN } from '../data/masakan'
-import { bakukan, hariIndonesia, jamMandarin, perjelasMandarin } from './bahasa-chat'
+import { bakukan, hariIndonesia, jamMandarin, nomorMandarin, perjelasMandarin } from './bahasa-chat'
 import type { Lang } from './types'
 
 const aman = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Istilah yang benar-benar ada di kalimat. Yang panjang menang, jadi 大後天 tidak ikut terbaca 後天. */
 export function istilah(text: string, from: Lang, to: Lang, sendiri: [id: string, zh: string][] = []): [string, string][] {
-  const pool: [string, string][] = from === 'id' && to === 'zh' ? jamMandarin(text) : from === 'zh' && to === 'id' ? hariIndonesia(text) : []
+  const pool: [string, string][] = from === 'id' && to === 'zh' ? [...jamMandarin(text), ...nomorMandarin(text)] : from === 'zh' && to === 'id' ? hariIndonesia(text) : []
   // Istilah buatan pengguna didahulukan, jadi bisa mengoreksi bawaan yang sama panjangnya.
   for (const [id, zh] of sendiri) {
     if (from === 'id' && to === 'zh') pool.push([id, zh])
@@ -40,7 +40,7 @@ export function istilah(text: string, from: Lang, to: Lang, sendiri: [id: string
   return out.slice(0, 6)
 }
 
-const MILIK = /^(ha|pu|ta|berta|sa|bia)?nya$|^(istri|suami|anak|ibu|bapak|ayah|mama|papa|adik|kakak|teman|temen|pacar|nama|umur|rumah|negara)nya$|^(biasa|sebenar|akhir|seperti|kata|misal|selanjut|sebelum|arti|pokok|rasa|kaya|maksud|seharus|harus|untung|umum|ada|semua|se\p{L}+)nya$/iu
+const MILIK = /^(ha|pu|ta|berta|sa|bia)?nya$|^(istri|suami|anak|ibu|bapak|ayah|mama|papa|adik|kakak|teman|temen|pacar|nama|umur|rumah|negara)nya$|^(biasa|sebenar|akhir|seperti|kata|misal|selanjut|berikut|sebelum|arti|pokok|rasa|kaya|maksud|seharus|harus|untung|umum|ada|semua|se\p{L}+)nya$/iu
 
 /**
  * "Kopernya berat" dibaca model kecil sebagai nama orang, dan tanpa "-nya" menjadi "koper yang berat".
@@ -56,8 +56,7 @@ const BAHASA: Record<Lang, string> = { id: '印尼语', zh: '繁体中文', en: 
 /** Kalimat dalam bentuk yang paling mudah dibaca model kecil. Artinya tidak berubah. */
 export const mudahkan = (text: string, from: Lang) => (from === 'id' ? tanpaNya(bakukan(text)) : from === 'zh' ? perjelasMandarin(text) : text)
 
-export function susunPerintah(text: string, from: Lang, to: Lang, sendiri?: [id: string, zh: string][]): string {
-  const acuan = istilah(text, from, to, sendiri)
+export function susunPerintah(text: string, from: Lang, to: Lang, acuan = istilah(text, from, to)): string {
   return (
     (acuan.length ? `参考下面的翻译：\n${acuan.map(([a, b]) => `${a} 翻译成 ${b}`).join('\n')}\n\n` : '') +
     `将以下文本翻译为${BAHASA[to]}，注意只需要输出翻译后的结果，不要额外解释：\n\n${text}`
@@ -96,8 +95,19 @@ function jarak(a: string, b: string): number {
   return d[b.length]!
 }
 
-/** Model kecil kadang salah menyalin istilah yang sudah diberi, misalnya "sumpit" ditulis "sapit". */
+/** Model kecil kadang salah menyalin istilah yang sudah diberi, misalnya "sumpit" ditulis "sapit" dan 高麗菜 ditulis 高麉菜. */
 export function betulkanEjaan(hasil: string, acuan: [string, string][]): string {
+  for (const [, b] of acuan) {
+    if (!/\p{Script=Han}/u.test(b) || b.length < 3 || hasil.includes(b)) continue
+    for (let i = 0; i + b.length <= hasil.length; i++) {
+      const s = hasil.slice(i, i + b.length)
+      const beda = [...b].filter((c, k) => c !== s[k])
+      if (beda.length === 1 && /^\p{Script=Han}$/u.test(s[b.indexOf(beda[0]!)]!)) {
+        hasil = hasil.slice(0, i) + b + hasil.slice(i + b.length)
+        break
+      }
+    }
+  }
   for (const inti of acuan.flatMap(([, b]) => b.toLowerCase().match(/\p{L}{6,}/gu) ?? [])) {
     if (hasil.toLowerCase().includes(inti)) continue
     hasil = hasil.replace(/\p{L}{5,}/gu, (w) => {

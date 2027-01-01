@@ -28,6 +28,13 @@ export function looksSimplified(s: string): boolean {
   return [...s].some((c) => simplifiedOnly!.has(c))
 }
 
+/** Hanya aksaranya, kosakatanya tidak diubah. Untuk tulisan di foto: pembaca kadang menulis 魚 sebagai 鱼. */
+export async function keTradisional(s: string): Promise<string> {
+  if (!looksSimplified(s)) return s
+  const [{ ConverterFactory }, a] = await Promise.all([import('opencc-js/core'), import('opencc-js/dict/STPhrases')])
+  return ConverterFactory([a.default, STCharacters], [TWVariants])(s)
+}
+
 /** Menjamin hasil mesin cadangan tampil dalam aksara dan istilah Taiwan. Teks yang sudah Tradisional tidak disentuh. */
 export async function toTaiwan(s: string): Promise<string> {
   if (!looksSimplified(s)) return s

@@ -56,6 +56,10 @@ export const statusPaket = () => status
 export const paketSiap = (p: NamaPaket) => status[p].siap && status[p].bisa
 export const usePaket = () => useSyncExternalStore((f) => (pendengar.add(f), () => pendengar.delete(f)), statusPaket)
 
+/** Semua browser di iPhone dan iPad memakai mesin Safari dengan jatah memori yang ketat. */
+export const diIPhone = () =>
+  typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+
 function kemampuan(): Record<NamaPaket, boolean> {
   const simpan =
     typeof WebAssembly === 'object' &&

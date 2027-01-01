@@ -14,23 +14,41 @@ async function bawaMesin(cache) {
   }
 }
 
+/** Nama berkas di /assets memuat sidik isinya. Yang tidak berubah disalin dari versi lama, jadi pembaruan hemat kuota. */
+async function ambilBerkas(cache) {
+  const baru = []
+  for (const f of FILES) {
+    const ada = f.startsWith('/assets/') && (await caches.match(f))
+    if (ada) await cache.put(f, ada)
+    else baru.push(new Request(f, { cache: 'reload' }))
+  }
+  await cache.addAll(baru)
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => bawaMesin(c)))
+      .then((c) => ambilBerkas(c).then(() => bawaMesin(c)))
       .then(() => self.skipWaiting()),
   )
 })
 
-self.addEventListener('activate', (e) => {
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+
+// Halaman versi lama yang masih terbuka tetap butuh berkas lamanya, jadi yang lama baru dibuang setelah
+// halaman versi ini sendiri yang terbuka.
+self.addEventListener('message', (e) => {
+  if (e.data?.t !== 'rapikan' || !FILES.includes(e.data.utama)) return
   e.waitUntil(
-    caches
-      .keys()
-      .then((ks) => Promise.all(ks.filter((k) => k.startsWith('tt-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+    self.clients.matchAll({ type: 'window' }).then(async (c) => {
+      if (c.length > 1) return
+      for (const k of await caches.keys()) if (k.startsWith('tt-') && k !== CACHE) await caches.delete(k)
+    }),
   )
 })
+
+const cari = async (req, o) => (await (await caches.open(CACHE)).match(req, o)) ?? caches.match(req, o)
 
 /** Foto atau teks yang dibagikan dari LINE dan galeri. Disimpan sebentar, lalu diambil halaman yang dibuka. */
 async function terima(req) {
@@ -44,7 +62,7 @@ async function terima(req) {
     if (foto && typeof foto !== 'string' && foto.size) {
       tab = 'foto'
       await c.put('/kiriman/foto', new Response(foto, { headers: { 'content-type': foto.type } }))
-    } else await c.put('/kiriman/teks', new Response(teks.slice(0, 1000)))
+    } else await c.put('/kiriman/teks', new Response(teks.slice(0, 4000)))
   } catch {
     // Kiriman rusak: aplikasi tetap terbuka seperti biasa.
   }
@@ -60,12 +78,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(e.request, { signal: AbortSignal.timeout(4000) })
         .then((r) => (r.ok ? r : Promise.reject()))
-        .catch(() => caches.match('/')),
+        .catch(() => cari('/')),
     )
     return
   }
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(
+    cari(e.request, { ignoreSearch: true }).then(
       (hit) =>
         hit ??
         fetch(e.request).then((r) => {

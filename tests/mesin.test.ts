@@ -33,6 +33,16 @@ describe('urutan mesin', () => {
     const { translate } = await load()
     expect(await translate(req)).toMatchObject({ engine: 'ai', text: '隨便一句話', back: 'kalimat sembarang' })
   })
+  it('teks panjang dikirim per bagian tanpa ada yang hilang', async () => {
+    fetchMock.mockImplementation(async (_: string, o: RequestInit) => json({ translation: JSON.parse(o.body as string).text, back: '', tip: '' }))
+    const { translate } = await load()
+    const text = Array.from({ length: 120 }, (_, i) => `Baris ${i} tentang jadwal kerja besok.`).join('\n')
+    const t = await translate({ ...req, text, to: 'en' })
+    const kirim = fetchMock.mock.calls.map(([, o]) => JSON.parse(o.body).text as string)
+    expect(kirim.length).toBeGreaterThan(3)
+    expect(Math.max(...kirim.map((k) => k.length))).toBeLessThanOrEqual(1000)
+    expect(t.text.replace(/\s+/g, ' ')).toBe(text.replace(/\s+/g, ' '))
+  })
   it('AI yang keceplosan aksara Sederhana tetap tampil Tradisional', async () => {
     fetchMock.mockResolvedValue(json({ translation: '请问这个软件怎么用？', back: '', tip: '' }))
     const { translate } = await load()

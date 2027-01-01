@@ -20,6 +20,10 @@ Setelah aplikasi dipasang ke layar utama Android, Translate TW muncul di menu **
 
 Di **Pengaturan** bisa ditambah nama teman kerja, tempat, atau kata yang sering salah, misalnya Bu Lin 林姐. Dipakai penerjemah di HP, AI, dan pengenal suara.
 
+### Cadangan data
+
+Riwayat, simpanan, kartu alamat, istilah, dan kemajuan latihan bisa disimpan jadi satu berkas di **Pengaturan**, lalu dipulihkan di HP lain. Isinya digabung, bukan menimpa. Kunci AI dan PIN tidak ikut.
+
 ### Cara baca yang dibuat untuk orang Indonesia
 
 Setiap aksara punya bacaan di bawahnya: ejaan kira-kira ala Indonesia, pinyin, atau zhuyin. Garis emas di atasnya menggambar tinggi rendah nada. Bacaannya mengikuti ucapan Taiwan, misalnya 垃圾 `lè sè`, 星期 `xīng qí`, dan 微波 `wéi bō`.
@@ -52,12 +56,13 @@ Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartun
 
 **Terjemahan**
 
-- Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. iPhone kemungkinan besar tidak kuat. Mikrofon dan foto jauh lebih ringan.
+- Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. Di iPhone paket ini belum pernah dicoba dan bisa jadi tidak kuat, jadi yang ditawarkan di layar utama hanya mikrofon dan foto. Baca foto sudah diuji di mesin Safari (WebKit).
 - Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Kecepatan di HP belum diukur.
 - Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
 - Model sekecil ini sering meleset di istilah kerja dan Taiwan, jadi istilah yang cocok dari `src/data/istilah.ts` dikirim bersama kalimatnya. Isinya kata yang terbukti salah saat diuji tanpa bantuan, ditambah bahan makanan pantangan.
 - Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu.
-- Pada 40 kalimat kerja dan jalan-jalan yang belum pernah dipakai, sekitar 1 dari 8 masih salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
+- Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel).
+- Diuji dengan 220 kalimat kerja dan jalan-jalan yang baru ditulis untuk pengujian ini. Pada 50 kalimat terakhir yang belum pernah dipakai, 6 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
 - Hasil diberi peringatan kalau angka, hari, larangan, atau bahan seperti babi, sapi, udang, kacang, dan alkohol dari kalimat asal tidak muncul.
 
 Suara yang membacakan hasil memakai suara bawaan HP. Supaya keluar tanpa sinyal, pasang suara Mandarin (Taiwan) di setelan teks ke ucapan Android.
@@ -110,9 +115,9 @@ Variabel yang tersedia ada di `.env.example`.
 
 - Terjemahan mesin bisa salah. Untuk gaji, kontrak, obat, dan alergi, tanyakan lagi ke orangnya. Hotline 1955 punya penerjemah bahasa Indonesia, gratis 24 jam.
 - Tanda pantangan di menu adalah tebakan dari nama masakan. Untuk alergi, selalu tanya penjual.
-- Baca foto diuji dengan foto kamera asli dari kumpulan data [CC-OCR](https://huggingface.co/datasets/wulipc/CC-OCR): 84% huruf ketemu di foto jalanan dan 92% di dokumen, dengan 91 sampai 95% di antaranya benar. Kebanyakan fotonya dari Tiongkok, jadi papan dan menu Taiwan asli masih perlu dicoba.
+- Baca foto diuji dengan foto kamera asli dari kumpulan data [CC-OCR](https://huggingface.co/datasets/wulipc/CC-OCR): 84% huruf ketemu di foto jalanan dan 92% di dokumen, dengan 91 sampai 95% di antaranya benar. Kebanyakan fotonya dari Tiongkok. Untuk aksara Taiwan dipakai 900 potongan foto dari [TC-STR](https://github.com/GitYCC/traditional-chinese-text-recogn-dataset): 98,1% huruf benar dan 94,4% kata benar seluruhnya.
 - Mikrofon offline diuji dengan rekaman penutur Taiwan dan Indonesia, serta suara buatan yang dicampur bising dapur. Di tempat bising satu dua kata bisa salah dengar, jadi dekatkan HP ke mulut.
-- Belum diuji di HP sungguhan, hanya di Chrome komputer dengan ukuran layar HP.
+- Belum diuji di HP sungguhan, hanya di Chrome, Firefox, dan WebKit di komputer dengan ukuran layar HP.
 - Frasa ditulis dan diperiksa dengan bantuan AI dan tes otomatis, belum oleh penutur asli. Ejaan Hakka dan Atayal bisa berbeda antar daerah.
 
 ## Susunan kode

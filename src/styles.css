@@ -233,7 +233,11 @@ select option { color: #14302c; background: #fff; }
 .pembuka { padding: .5rem 0 0; display: grid; gap: .4rem; }
 .pembuka h2 { font-size: 1.625rem; font-weight: 800; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; }
 .gambar { width: 100%; max-height: 38vh; object-fit: contain; border-radius: 12px; background: var(--muka-2); }
-.foto-tombol label { position: relative; }
+.foto-tombol label, .pilih-berkas { position: relative; }
+.pilih-berkas input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.pilih-berkas:focus-within { outline: 3px solid var(--biru); outline-offset: 2px; }
+.pengaturan .tombol { width: 100%; align-items: stretch; }
+.pengaturan .ai .tombol { align-items: center; }
 .foto-tombol input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .foto-tombol label:focus-within { outline: 3px solid var(--biru); outline-offset: 2px; }
 .bacafoto { display: grid; gap: .8rem; scroll-margin-top: .5rem; }

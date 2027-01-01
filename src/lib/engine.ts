@@ -21,7 +21,9 @@ export interface Request {
   onTahap?(t: Tahap): void
 }
 
-export const MAX_CHARS = 1000
+/** Chat panjang dari LINE boleh ditempel utuh. Mesin AI menerima 1.000 huruf, jadi yang lebih panjang dikirim per bagian. */
+export const MAX_CHARS = 4000
+const MAKS_AI = 1000
 const punyaKunci = () => !!(getState().kunciGroq || getState().pin)
 
 /** Mulai memuat paket offline begitu pengguna mau menulis atau bicara, supaya hasil pertama tidak lama. */
@@ -62,6 +64,15 @@ export async function testAi(): Promise<{ ok: true; hasil: string } | { ok: fals
 const istilahDi = (text: string) => getState().istilah.filter(([id, zh]) => text.toLowerCase().includes(id.toLowerCase()) || text.includes(zh)).slice(0, 10)
 
 async function viaAi(r: Request, batasMs = 20_000): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
+  if (r.text.length <= MAKS_AI) return satuAi(r, batasMs)
+  const bagian = [...r.text.matchAll(/[^]{1,900}(?:\n|[。！？.!?](?=\s|$|\p{Script=Han})|$)|[^]{1,900}/gu)].map((m) => m[0])
+  const hasil: { text: string; back?: string }[] = []
+  for (const b of bagian) hasil.push(b.trim() ? await satuAi({ ...r, text: b.trim() }, batasMs) : { text: '' })
+  const gabung = (a: (string | undefined)[]) => a.filter(Boolean).join('\n')
+  return { text: gabung(hasil.map((h) => h.text)), back: gabung(hasil.map((h) => h.back)) || undefined }
+}
+
+async function satuAi(r: Request, batasMs: number): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: aiHeaders(),
@@ -171,5 +182,6 @@ export async function translate(r: Request): Promise<Translation> {
 
 /** Terjemahan balik dari paket offline, dikerjakan belakangan supaya hasil utama tidak tertunda. */
 export async function balikLokal(t: Translation, signal?: AbortSignal): Promise<string | undefined> {
-  return lokalSiap() ? terjemahLokal(t.text, t.to, t.from, { signal }).catch(() => undefined) : undefined
+  // Untuk chat panjang, menunggu arti baliknya tidak sepadan dengan baterai dan waktunya.
+  return lokalSiap() && t.source.length <= 400 ? terjemahLokal(t.text, t.to, t.from, { signal }).catch(() => undefined) : undefined
 }

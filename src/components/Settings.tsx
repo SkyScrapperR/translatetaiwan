@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deviceState, deviceSupported, prepareDevice } from '../lib/device'
 import { canListen, hasVoice, speak } from '../lib/speech'
+import { kirimCadangan, pulihkan } from '../lib/cadangan'
 import { checkKey, testAi } from '../lib/engine'
 import { DEFAULTS, setState, useStore } from '../lib/store'
 import type { Lang, ReadingMode } from '../lib/types'
@@ -115,6 +116,7 @@ export function Settings({ onClose }: { onClose(): void }) {
   const bisaPasang = usePasang()
   const [msg, setMsg] = useState('')
   const [yakin, setYakin] = useState(false)
+  const [pulih, setPulih] = useState<{ ok: boolean; t: string } | null>(null)
   return (
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
       <Paket />
@@ -161,6 +163,14 @@ export function Settings({ onClose }: { onClose(): void }) {
       <section>
         <h3>Data di HP ini</h3>
         <p className="halus">{s.riwayat.length} riwayat dan {s.simpanan.length} simpanan. Semuanya hanya ada di HP ini, termasuk kunci AI.</p>
+        <p className="halus">Simpan cadangannya sesekali, supaya tidak hilang kalau HP rusak atau ganti. Kunci AI tidak ikut.</p>
+        <div className="tombol">
+          <button type="button" className="kedua" onClick={() => void kirimCadangan()}>Simpan cadangan</button>
+          <label className="kedua pilih-berkas">Pulihkan
+            <input type="file" accept="application/json,.json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void f?.text().then((t) => { const r = pulihkan(t); setPulih(r.ok ? { ok: true, t: `${r.jumlah} data dipulihkan dan digabung dengan yang sudah ada.` } : { ok: false, t: 'Ini bukan berkas cadangan dari aplikasi ini.' }) }) }} />
+          </label>
+        </div>
+        {pulih && <p className={'pesan ' + (pulih.ok ? 'beres' : 'salah')} role={pulih.ok ? 'status' : 'alert'}>{pulih.t}</p>}
         {yakin ? (
           <div className="tombol">
             <button type="button" className="bahaya" onClick={() => { setState({ ...DEFAULTS, kurs: s.kurs }); setYakin(false) }}>Ya, hapus semuanya</button>

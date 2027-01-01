@@ -96,6 +96,9 @@ export async function bacaLokal(file: Blob, signal: AbortSignal, maju: (n: numbe
     w.postMessage({ t: 'baca', gambar: { data: g.data, w: g.width, h: g.height } } satisfies KeFoto, [g.data.buffer])
   })
   istirahat = setTimeout(tutup, 60_000)
+  // Tanpa ini tanda pantangan bisa lolos: 鱼 tidak dikenali sebagai ikan.
+  const { keTradisional } = await import('./tradisional')
+  for (const b of baris) b.teks = await keTradisional(b.teks)
   const r = susun(baris, { w: lebar, h: tinggi })
   if (!r.items.length) throw new TranslateError('gagal', 'Tidak ada tulisan yang terbaca. Coba foto lebih dekat, lurus, dan terang.')
   return putar ? { ...r, gambar: await tegakkan(file, putar) } : r
@@ -114,7 +117,7 @@ export async function artikan(r: PhotoResult, signal: AbortSignal, isi: (i: numb
       continue
     }
     try {
-      const t = await translate({ text: it.zh.slice(0, 1000), from: /\p{Script=Han}/u.test(it.zh) ? 'zh' : 'en', to: 'id', tone: 'umum', signal })
+      const t = await translate({ text: it.zh, from: /\p{Script=Han}/u.test(it.zh) ? 'zh' : 'en', to: 'id', tone: 'umum', signal })
       ingatan.set(it.zh, t.text)
       isi(i, t.text)
     } catch {

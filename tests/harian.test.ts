@@ -132,6 +132,16 @@ describe('foto yang rebah atau terbalik', () => {
   })
 })
 
+describe('aksara di foto', async () => {
+  const { keTradisional } = await import('../src/lib/tradisional')
+  const { kandungan } = await import('../src/lib/susun-foto')
+  it('huruf Sederhana yang terselip dibetulkan, jadi tanda pantangan tidak lolos', async () => {
+    expect(await keTradisional('香水鱼馆')).toBe('香水魚館')
+    expect(kandungan(await keTradisional('虾仁炒飯'))).toEqual(expect.arrayContaining(['seafood']))
+    for (const s of ['太后皇后', '里長公里', '台中市軟體']) expect(await keTradisional(s)).toBe(s)
+  })
+})
+
 describe('struk dan menu berkolom', () => {
   const b = (teks: string, cx: number, cy: number, w = [...teks].length * 30): Baris => ({ teks, cx, cy, w, h: 34, sudut: 0, yakin: 0.9, nilai: 0.98 })
   it('angka di struk tetap bersama labelnya', () => {
@@ -143,5 +153,30 @@ describe('struk dan menu berkolom', () => {
   it('nama yang terbagi dua kolom disatukan dengan harganya', () => {
     const r = susun([b('菜單', 500, 40), b('牛肉', 150, 140), b('涼麵', 400, 141), b('90元', 800, 142), b('豬肉', 150, 200), b('炒飯', 400, 201), b('80元', 800, 202), b('雞肉', 150, 260), b('湯麵', 400, 261), b('70元', 800, 262)], { w: 1000, h: 400 })
     expect(r.items.filter((i) => i.harga).map((i) => [i.zh.replace(/\s/g, ''), i.harga])).toEqual([['牛肉涼麵', 90], ['豬肉炒飯', 80], ['雞肉湯麵', 70]])
+  })
+})
+
+describe('cadangan data', async () => {
+  const { buatCadangan, pulihkan } = await import('../src/lib/cadangan')
+  const { DEFAULTS, getState, setState } = await import('../src/lib/store')
+  const t = (source: string, at: number) => ({ source, text: '好', from: 'id' as const, to: 'zh' as const, engine: 'paket' as const, at })
+  it('dipulihkan di HP lain, digabung, dan kunci AI tidak ikut', () => {
+    setState({ ...DEFAULTS, simpanan: [t('satu', 1)], istilah: [['Bu Lin', '林姐']], kunciGroq: 'gsk_rahasia', pin: '1234', baca: 'pinyin' })
+    const { isi } = buatCadangan(new Date('2027-01-02'))
+    expect(isi).not.toMatch(/rahasia|1234/)
+    setState({ ...DEFAULTS, simpanan: [t('dua', 2)], istilah: [['bu lin', '林經理']] })
+    expect(pulihkan(isi)).toEqual({ ok: true, jumlah: 2 })
+    expect(getState().simpanan.map((x) => x.source)).toEqual(['dua', 'satu'])
+    expect(getState().istilah).toEqual([['bu lin', '林經理']])
+    expect(getState().baca).toBe('pinyin')
+    expect(pulihkan(isi)).toMatchObject({ ok: true })
+    expect(getState().simpanan).toHaveLength(2)
+  })
+  it('menolak berkas asing dan melewati isi yang rusak', () => {
+    setState({ ...DEFAULTS })
+    expect(pulihkan('bukan json')).toEqual({ ok: false })
+    expect(pulihkan('{"data":{}}')).toEqual({ ok: false })
+    expect(pulihkan(JSON.stringify({ jenis: 'translatetaiwan-cadangan', data: { simpanan: [{ source: 1 }, null, t('ok', 3)], kartu: 'x', latihan: { a: 1 }, lajuSuara: 99, pantangan: ['babi', 'aneh'] } }))).toEqual({ ok: true, jumlah: 1 })
+    expect(getState()).toMatchObject({ lajuSuara: DEFAULTS.lajuSuara, pantangan: ['babi'], latihan: {}, kartu: [] })
   })
 })

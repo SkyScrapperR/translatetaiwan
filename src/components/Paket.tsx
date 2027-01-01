@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Camera, Check, Languages, Mic } from 'lucide-react'
 import { maafkan, pernahTertutup } from '../lib/lokal'
-import { hapusPaket, jedaUnduh, tulisUkuran, unduhPaket, URUTAN, usePaket, type NamaPaket, type StatusPaket } from '../lib/paket'
+import { diIPhone, hapusPaket, jedaUnduh, tulisUkuran, unduhPaket, URUTAN, usePaket, type NamaPaket, type StatusPaket } from '../lib/paket'
 
 const ISI: Record<NamaPaket, { nama: string; ket: string; Icon: typeof Mic }> = {
   suara: { nama: 'Mikrofon', ket: 'Bicara Indonesia, Mandarin, dan English', Icon: Mic },
@@ -19,7 +19,11 @@ export function Paket({ utama = false }: { utama?: boolean }) {
   const bisa = URUTAN.filter((n) => p[n].bisa)
   const belum = bisa.filter((n) => !p[n].siap)
   const macet = tutup && p.terjemah.siap
-  if (utama && !macet && (!bisa.length || (!belum.length && p.fase === 'diam'))) return null
+  // Di iPhone model 1 GB belum tentu muat di memori, jadi tidak ditawarkan di layar utama.
+  const iphone = diIPhone()
+  const tawar = iphone && belum.some((n) => n !== 'terjemah') ? belum.filter((n) => n !== 'terjemah') : belum
+  if (utama && !macet && p.fase === 'diam' && (!bisa.length || !belum.length || (iphone && belum.every((n) => n === 'terjemah')))) return null
+  if (utama && !macet && !bisa.length) return null
   const unduh = p.fase === 'unduh'
   const mulai = belum.some((n) => p[n].bytes > 0)
   const kecil = belum.filter((n) => n !== 'terjemah')
@@ -42,7 +46,7 @@ export function Paket({ utama = false }: { utama?: boolean }) {
                   {b.siap ? <Check aria-hidden="true" /> : <Icon aria-hidden="true" />}
                   <div>
                     <strong>{nama}</strong>
-                    <small>{b.bisa ? ket : n === 'terjemah' ? 'Butuh RAM minimal 4 GB. Pakai Google Translate offline sebagai cadangan.' : 'Belum didukung browser ini'}</small>
+                    <small>{b.bisa ? (iphone && n === 'terjemah' && !b.siap ? 'Belum tentu kuat di iPhone. Hapus lagi kalau aplikasi sering tertutup.' : ket) : n === 'terjemah' ? 'Butuh RAM minimal 4 GB. Pakai Google Translate offline sebagai cadangan.' : 'Belum didukung browser ini'}</small>
                   </div>
                   <span>{!b.bisa ? '' : b.siap ? (utama ? 'Siap' : <button type="button" className="teks" onClick={() => setHapus(n)} aria-label={`Hapus paket ${nama}`}>Hapus</button>) : b.bytes > 0 || unduh ? `${Math.floor((b.bytes / b.total) * 100)}%` : tulisUkuran(b.total)}</span>
                 </li>
@@ -64,8 +68,8 @@ export function Paket({ utama = false }: { utama?: boolean }) {
             </>
           ) : belum.length > 0 ? (
             <div className="tumpuk">
-              <button type="button" className="utama" onClick={() => void unduhPaket()}>{mulai ? 'Lanjutkan' : 'Unduh semua'}, {tulisUkuran(sisa(p, belum))}</button>
-              {kecil.length > 0 && kecil.length < belum.length && (
+              <button type="button" className="utama" onClick={() => void unduhPaket(tawar)}>{mulai ? 'Lanjutkan' : tawar.length < belum.length ? 'Unduh mikrofon dan foto' : 'Unduh semua'}, {tulisUkuran(sisa(p, tawar))}</button>
+              {!iphone && kecil.length > 0 && kecil.length < belum.length && (
                 <button type="button" className="teks" onClick={() => void unduhPaket(kecil)}>Mikrofon dan foto dulu, {tulisUkuran(sisa(p, kecil))}</button>
               )}
             </div>
