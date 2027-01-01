@@ -238,3 +238,49 @@ export function urai(skor: Float32Array, langkah: number, kelas: number, kamus: 
   }
   return { teks: teks.trim(), yakin: n ? jumlah / n : 0 }
 }
+
+export type Putaran = 0 | 90 | 180 | 270
+
+/** Memutar gambar searah jarum jam. */
+export function putarGambar(g: Gambar, derajat: Putaran): Gambar {
+  if (!derajat) return g
+  const balik = derajat === 180
+  const w = balik ? g.w : g.h
+  const h = balik ? g.h : g.w
+  const asal = new Uint32Array(g.data.buffer, g.data.byteOffset, g.w * g.h)
+  const out = new Uint32Array(w * h)
+  for (let y = 0; y < g.h; y++) {
+    for (let x = 0; x < g.w; x++) {
+      const ke = derajat === 90 ? x * w + (w - 1 - y) : balik ? (h - 1 - y) * w + (w - 1 - x) : (h - 1 - x) * w + y
+      out[ke] = asal[y * g.w + x]!
+    }
+  }
+  return { data: new Uint8ClampedArray(out.buffer), w, h }
+}
+
+/**
+ * Kertas di meja sering terfoto terbalik atau rebah. Beberapa baris terpanjang dibaca dengan dua arah,
+ * dan arah yang hurufnya lebih meyakinkan menang. Mengembalikan putaran yang menegakkan foto.
+ */
+export async function tentukanArah(kotak: Kotak[], yakinBaca: (k: Kotak) => Promise<number>): Promise<Putaran> {
+  const panjang = (k: Kotak) => Math.max(k.w, k.h)
+  const layak = kotak.filter((k) => panjang(k) > Math.min(k.w, k.h) * 2.5).sort((a, b) => panjang(b) - panjang(a))
+  const tegak = layak.filter((k) => k.h > k.w)
+  const rebah = layak.length - tegak.length < tegak.length
+  const contoh = (rebah ? tegak : layak.filter((k) => k.w >= k.h)).slice(0, 5)
+  if (contoh.length < 2) return 0
+  const rata = async (ubah: (k: Kotak) => Kotak) => {
+    let n = 0
+    for (const k of contoh) n += await yakinBaca(ubah(k))
+    return n / contoh.length
+  }
+  const lurus = await rata((k) => k)
+  const terbalik = await rata((k) => ({ ...k, sudut: k.sudut + Math.PI }))
+  if (!rebah) return terbalik > lurus + 0.08 ? 180 : 0
+  if (terbalik > lurus + 0.08) return 90
+  // Tersisa dua kemungkinan: tulisan yang memang tegak, atau halaman rebah. Satu huruf saja sudah membedakannya.
+  const satu = (k: Kotak): Kotak => ({ ...k, h: k.w * 1.05, cx: k.cx + (k.h / 2 - k.w / 2) * Math.sin(k.sudut), cy: k.cy - (k.h / 2 - k.w / 2) * Math.cos(k.sudut) })
+  const berdiri = await rata(satu)
+  const tidur = await rata((k) => ({ ...satu(k), sudut: k.sudut + Math.PI / 2 }))
+  return tidur > berdiri + 0.1 ? 270 : 0
+}

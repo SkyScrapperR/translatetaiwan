@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
 import { kataHilang } from '../lib/cek'
-import { angkaJelas } from '../lib/istilah'
+import { angkaJelas } from '../lib/bahasa-chat'
 import { missingNumbers } from '../lib/numbers'
 import { speak } from '../lib/speech'
 import { isSaved, toggleSaved, useStore } from '../lib/store'

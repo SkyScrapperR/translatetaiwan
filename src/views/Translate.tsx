@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ArrowLeftRight, Mic, Square, X } from 'lucide-react'
+import { ArrowLeftRight, ClipboardPaste, Mic, Square, X } from 'lucide-react'
 import { Paket } from '../components/Paket'
 import { Result } from '../components/Result'
 import type { ShowData } from '../components/Show'
 import { balikLokal, hangatkan, MAX_CHARS, translate, TranslateError } from '../lib/engine'
+import { arahTeks } from '../lib/kiriman'
 import type { Tahap } from '../lib/lokal'
 import { similarPhrases } from '../lib/match'
 import { canListen, listen, primeSpeech, type Listening } from '../lib/speech'
@@ -16,11 +17,14 @@ export interface Draft {
   to: Lang
   tone: Tone
   result: Translation | null
+  /** Langsung diterjemahkan begitu layar ini tampil. */
+  jalan?: boolean
 }
 
+const bisaTempel = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText
 const TONES: [Tone, string][] = [['umum', 'Siapa saja'], ['tamu', 'Tamu'], ['atasan', 'Atasan'], ['teman', 'Teman']]
 const CONTOH: Record<Lang, string> = {
-  id: 'Tulis atau ketuk mikrofon, misalnya: nasinya masih ada?',
+  id: 'Tulis, tempel, atau bicara di sini',
   zh: '請輸入中文，或按麥克風說話',
   en: 'Type here or tap the microphone',
 }
@@ -37,6 +41,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
   const [tahap, setTahap] = useState<Tahap | null>(null)
   const [error, setError] = useState<{ msg: string; kode?: string } | null>(null)
   const [mic, setMic] = useState<Listening | null>(null)
+  const [kabar, setKabar] = useState('')
   const [semua, setSemua] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -66,7 +71,8 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     setBusy(true)
     setTahap(null)
     setError(null)
-    set({ text: input, ...dir, result: null })
+    dir = arahTeks(clean, dir)
+    set({ text: input, ...dir, result: null, jalan: false })
     try {
       const t = await translate({ text: clean, ...dir, tone, signal: c.signal, onTahap: setTahap })
       set({ result: t })
@@ -90,11 +96,13 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
   function startMic(dir = { from, to }) {
     if (mic) return mic.stop()
     setError(null)
+    setKabar('')
     hangatkan()
     primeSpeech()
     set({ ...dir, text: '', result: null })
     const l = listen(dir.from, {
       interim: (t) => set({ text: t }),
+      kabar: setKabar,
       done: (t) => {
         setMic(null)
         if (t) void run(t.slice(0, MAX_CHARS), dir)
@@ -105,6 +113,22 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
       },
     })
     setMic(l)
+  }
+
+  // Kiriman dari aplikasi lain langsung diterjemahkan.
+  useEffect(() => {
+    if (draft.jalan) void run()
+  }, [draft.jalan])
+
+  async function tempel() {
+    setError(null)
+    try {
+      const isi = (await navigator.clipboard.readText()).trim().slice(0, MAX_CHARS)
+      if (isi) return void run(isi)
+      setError({ msg: 'Belum ada teks yang disalin.' })
+    } catch {
+      setError({ msg: 'Browser belum mengizinkan tempel otomatis. Tekan lama kotaknya, lalu pilih Tempel.' })
+    }
   }
 
   function stopAll() {
@@ -165,7 +189,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
               maxLength={MAX_CHARS}
               rows={3}
               lang={LANGS[from].html}
-              placeholder={mic ? (from === 'zh' ? '請說…' : from === 'en' ? 'Listening…' : 'Mendengarkan…') : CONTOH[from]}
+              placeholder={mic ? kabar || (from === 'zh' ? '請說…' : from === 'en' ? 'Listening…' : 'Mendengarkan…') : CONTOH[from]}
               aria-label={`Teks ${LANGS[from].nama}`}
               enterKeyHint="go"
               onFocus={hangatkan}
@@ -184,6 +208,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
             {text && !mic && (
               <button type="button" className="ikon hapus" aria-label="Kosongkan teks" onClick={() => { stopAll(); set({ text: '', result: null }); area.current?.focus() }}><X /></button>
             )}
+            {!text && !mic && bisaTempel && <button type="button" className="teks tempel" onClick={() => void tempel()}><ClipboardPaste /> Tempel</button>}
           </div>
           {to === 'zh' && (
             <fieldset className="pilihan">

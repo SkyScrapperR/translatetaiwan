@@ -5,7 +5,7 @@ import { PaketMini } from '../components/Paket'
 import type { ShowData } from '../components/Show'
 import { useReader } from '../components/Sign'
 import { TranslateError } from '../lib/engine'
-import { paketSiap, usePaket } from '../lib/paket'
+import { paketDiperiksa, paketSiap, usePaket } from '../lib/paket'
 import { readPhoto, shrink, type PhotoItem, type PhotoResult } from '../lib/photo'
 import { setState, useStore, type Pantangan } from '../lib/store'
 
@@ -55,7 +55,7 @@ export function orderText(picked: { zh: string; n: number }[], takeaway: boolean
   ].join('\n')
 }
 
-export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSettings(): void }) {
+export function Photo({ onShow, onSettings, kiriman, onKiriman }: { onShow(d: ShowData): void; onSettings(): void; kiriman?: File | null; onKiriman?(): void }) {
   const { pantangan, kunciGroq, pin, utamakanHp } = useStore()
   const reader = useReader()
   const paket = usePaket()
@@ -90,6 +90,7 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
     setMaju('')
     setTanpaArti(0)
     try {
+      await paketDiperiksa
       const pakaiAi = navigator.onLine && !!(kunciGroq || pin) && !utamakanHp
       if (pakaiAi || !paketSiap('foto')) {
         try {
@@ -101,6 +102,7 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
       }
       const { bacaLokal, artikan } = await import('../lib/foto-lokal')
       const r = await bacaLokal(asli, c.signal, (n, dari) => setMaju(`Membaca tulisan ${n} dari ${dari}`))
+      if (r.gambar) setImage(r.gambar)
       setResult(r)
       let n = r.items.filter((i) => i.arti).length
       const tulis = () => setMaju(n < r.items.length ? `Mengartikan ${n + 1} dari ${r.items.length}` : '')
@@ -136,6 +138,12 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
       setError('File ini tidak bisa dibuka sebagai foto.')
     }
   }
+
+  useEffect(() => {
+    if (!kiriman) return
+    onKiriman?.()
+    void onFile(kiriman)
+  }, [kiriman])
 
   const picked = result ? result.items.flatMap((it, i) => (qty[i] ? [{ ...it, n: qty[i]! }] : [])) : []
   const total = picked.reduce((s, p) => s + (p.harga ?? 0) * p.n, 0)

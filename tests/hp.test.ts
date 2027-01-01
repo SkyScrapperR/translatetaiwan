@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BAHAN, BENTUK, CARA } from '../src/data/bahan'
 import { KANDUNGAN, MASAKAN } from '../src/data/masakan'
 import { PHRASES } from '../src/data/phrases'
 import { catat, PER_SESI, ringkasLatihan, sesiBaru } from '../src/lib/latihan'
@@ -119,12 +120,31 @@ describe('kamus masakan', () => {
     expect(kamusMasakan('珍珠奶茶（大）')).toBe('Teh susu boba (besar)')
     expect(kamusMasakan('神秘料理')).toBeUndefined()
   })
+  it('merangkai arti dari bahan, cara masak, dan bentuk', () => {
+    expect(kamusMasakan('清蒸鱈魚')).toBe('Ikan kod kukus')
+    expect(kamusMasakan('韭菜豬肉水餃')).toBe('Pangsit rebus isi kucai dan daging babi')
+    expect(kamusMasakan('番茄炒蛋')).toBe('Tomat dan telur tumis')
+    expect(kamusMasakan('苦瓜排骨湯')).toBe('Sup pare dan iga babi')
+    expect(kamusMasakan('招牌蒜香雞腿飯（大）')).toBe('Nasi paha ayam bumbu bawang putih (andalan, besar)')
+    expect(kamusMasakan('牛肉炒飯')).toBe('Nasi goreng daging sapi')
+  })
+  it('tidak memaksa merangkai kalau ada yang tidak dikenal', () => {
+    for (const s of ['魚香豆腐煲仔', '請勿吸菸', '蛋黃哥', '牛肉麵店', '冰', '湯']) expect(kamusMasakan(s), s).toBeUndefined()
+  })
+  it('daftar bahan tidak dobel dan beraksara Tradisional', () => {
+    for (const d of [BAHAN, CARA, BENTUK]) {
+      const zh = d.map(([z]) => z)
+      expect(zh.filter((z, i) => zh.indexOf(z) !== i)).toEqual([])
+      expect(zh.filter(looksSimplified)).toEqual([])
+    }
+  })
   it('menebak kandungan masakan yang tidak ada di daftar', () => {
     expect(kandungan('起司培根蛋堡')).toEqual(expect.arrayContaining(['babi', 'telur', 'susu']))
     expect(kandungan('香煎鮭魚')).toEqual(['seafood'])
     expect(kandungan('肉絲拌飯')).toEqual(['babi?'])
     expect(kandungan('牛奶糖')).toEqual(['susu'])
-    expect(kandungan('魚香茄子')).toEqual([])
+    expect(kandungan('魚香豆腐')).toEqual([])
+    expect(kandungan('魚香茄子')).toEqual(['babi?'])
     expect(kandungan('乾麵加貢丸')).toEqual(['babi'])
     expect(kandungan('炸雞腿')).toEqual(['semua daging'])
   })
@@ -159,6 +179,18 @@ describe('kapan orang selesai bicara', () => {
     const r = jalankan([...n(0.03, 1), ...n(0.2, 2), ...n(0.03, 3)])
     expect(r[0]).toBe('selesai')
     expect(r[1]).toBeLessThan(5)
+  })
+  it('kipas dapur yang keras bukan orang bicara', () => {
+    const naik = (d: number, a: number, b: number) => n(0, d).map((_, i) => (i % 3 === 2 ? a : b))
+    expect(jalankan(n(0.06, 10))[0]).toBe('kosong')
+    const r = jalankan([...n(0.06, 2), ...naik(2, 0.07, 0.2), ...n(0.06, 4)])
+    expect(r[0]).toBe('selesai')
+    expect(r[1]).toBeCloseTo(5.4, 0)
+  })
+  it('langsung bicara begitu tombol diketuk tetap terhitung', () => {
+    const r = jalankan([...n(0.1, 1.5), ...n(0.003, 3)])
+    expect(r[0]).toBe('selesai')
+    expect(r[1]).toBeCloseTo(2.8, 0)
   })
   it('memberi tahu kalau tidak ada suara', () => {
     const [r, t] = jalankan(n(0.002, 10))

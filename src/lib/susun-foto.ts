@@ -1,3 +1,4 @@
+import { rangkaiMasakan } from '../data/bahan'
 import { KANDUNGAN, MASAKAN } from '../data/masakan'
 import { parseChineseNumber, parseMinguoDate } from './numbers'
 import type { Kotak } from './ocr'
@@ -11,8 +12,8 @@ export interface Baris extends Kotak {
 }
 
 const HAN = /\p{Script=Han}/u
-const HARGA = /^(?:NT\$?|\$)?\s*(\d{1,2},\d{3}|\d{1,4})\s*(?:元|塊|圓)?(?:\/?[份碗個杯盤隻])?$/i
-const EKOR = /^(.*\p{Script=Han}.*?)[\s.．·…:：\-–—]*(?:NT\$?|\$)?\s*(\d{1,2},\d{3}|\d{2,4})\s*(?:元|塊|圓)?(?:\/?[份碗個杯盤隻])?$/iu
+const HARGA = /^(?:NT\$?|\$)?\s*(\d{1,2},\d{3}|\d{1,4})\s*(?:元|塊|圓)?(?:\/?[份碗個杯盤隻只條支粒片斤包盒瓶張人位])?$/i
+const EKOR = /^(.*\p{Script=Han}.*?)[\s.．·…:：\-–—]*(?:NT\$?|\$)?\s*(\d{1,2},\d{3}|\d{2,4})\s*(?:元|塊|圓)?(?:\/?[份碗個杯盤隻只條支粒片斤包盒瓶張人位])?$/iu
 const HARGA_HAN = /^([一二兩三四五六七八九][一二三四五六七八九〇零○十百千]*)\s*(?:元|塊|圓)$/u
 const EKOR_HAN = /^(.*?\p{Script=Han}.*?)[\s.．·…:：]*([一二兩三四五六七八九][一二三四五六七八九〇零○十百千]*)\s*(?:元|塊|圓)$/u
 
@@ -38,27 +39,33 @@ const TAMBAHAN: [RegExp, string][] = [
   [/^(熱)/, 'panas'],
 ]
 
-/** Arti dari kamus masakan. Ukuran dan kata seperti 招牌 dilepas dulu, lalu ditulis lagi di belakang. */
-export function kamusMasakan(zh: string): string | undefined {
-  let s = zh.replace(/\s+/g, '').replace(/[．·。，]+$/, '')
+/** Ukuran dan kata seperti 招牌 dilepas dulu, lalu ditulis lagi di belakang. */
+function lepasHiasan(zh: string, arti: (s: string) => string | undefined): string | undefined {
+  let s = zh
   const akhir: string[] = []
-  if (!petaMasakan.has(s)) {
-    for (const [re, arti] of UKURAN) {
+  if (!arti(s)) {
+    for (const [re, t] of UKURAN) {
       if (s.length > 2 && re.test(s)) {
         s = s.replace(re, '')
-        akhir.push(arti)
+        akhir.push(t)
         break
       }
     }
   }
-  for (let i = 0; i < 2 && !petaMasakan.has(s); i++) {
+  for (let i = 0; i < 2 && !arti(s); i++) {
     const t = TAMBAHAN.find(([re]) => re.test(s))
     if (!t) break
     s = s.replace(t[0], '')
     akhir.unshift(t[1])
   }
-  const hit = petaMasakan.get(s)
-  return hit && hit.arti + (akhir.length ? ` (${akhir.join(', ')})` : '')
+  const hit = arti(s)
+  return hit && hit + (akhir.length ? ` (${akhir.join(', ')})` : '')
+}
+
+/** Arti masakan yang dikenal utuh didahulukan, baru yang dirangkai dari bahan dan cara masaknya. */
+export function kamusMasakan(zh: string): string | undefined {
+  const s = zh.replace(/\s+/g, '').replace(/[．·。，]+$/, '')
+  return lepasHiasan(s, (x) => petaMasakan.get(x)?.arti) ?? lepasHiasan(s, rangkaiMasakan)
 }
 
 /** Tebakan kandungan dari nama masakan; tanda ? berarti belum tentu. */
@@ -131,6 +138,104 @@ function perKolom<T extends { zh: string; l: Letak }>(items: T[]): T[][] {
 /** Menyambung baris; kata Latin diberi spasi, dan tanda hubung di ujung baris dihapus. */
 const sambung = (a: string, b: string) => (/[A-Za-z]-$/.test(a) && /^[a-z]/.test(b) ? a.slice(0, -1) + b : /[A-Za-z0-9,.;)]$/.test(a) && /^[A-Za-z0-9(]/.test(b) ? a + ' ' + b : a + b)
 
+/**
+ * Seberapa jauh dua tulisan dari satu garis baca, dibanding tinggi hurufnya. Arah garisnya dari kedua tulisan itu
+ * sendiri, karena struk yang melengkung punya kemiringan berbeda di tiap baris.
+ */
+function selisih(a: Letak, b: Letak): number {
+  const jelas = [a, b].filter((x) => x.b.w > x.b.h * 2.2)
+  const s = jelas.length ? jelas.reduce((n, x) => n + x.b.sudut, 0) / jelas.length : (a.sudut + b.sudut) / 2
+  return Math.abs((b.b.cy - a.b.cy) * Math.cos(s) - (b.b.cx - a.b.cx) * Math.sin(s)) / Math.min(a.b.h, b.b.h)
+}
+
+type Isi = PhotoItem & { l: Letak; sel?: number; akhir?: Isi }
+
+const satukan = (a: Isi, b: Isi) => {
+  const p = a.kotak!
+  const q = b.kotak!
+  const atas = Math.min(p.y - p.h / 2, q.y - q.h / 2)
+  const bawah = Math.max(p.y + p.h / 2, q.y + q.h / 2)
+  const l = Math.min(p.x - p.w / 2, q.x - q.w / 2)
+  const r = Math.max(p.x + p.w / 2, q.x + q.w / 2)
+  return { ...p, x: (l + r) / 2, y: (atas + bawah) / 2, w: r - l, h: bawah - atas }
+}
+
+/** Menu berkolom tiga seperti "牛肉 | 涼麵 | 18元": nama di kiri tanpa harga digabung ke nama yang punya harga. */
+function gabungNama(items: Isi[], harga: Letak[]): Isi[] {
+  const hilang = new Set<Isi>()
+  for (const it of items) {
+    if (it.harga == null) continue
+    const kiri = items
+      .filter((x) => x !== it && !hilang.has(x) && x.harga == null && x.l.u < it.l.u)
+      .filter((x) => Math.abs(x.l.v - it.l.v) < 0.45 * it.l.b.h && Math.max(x.l.b.h, it.l.b.h) < 1.5 * Math.min(x.l.b.h, it.l.b.h))
+      .filter((x) => it.l.u - it.l.b.w / 2 - (x.l.u + x.l.b.w / 2) < 6 * it.l.b.h)
+      .filter((x) => !harga.some((h) => h.u > x.l.u && h.u < it.l.u && Math.abs(h.v - it.l.v) < 0.8 * it.l.b.h))
+      .sort((a, b) => b.l.u - a.l.u)[0]
+    if (!kiri) continue
+    it.zh = `${kiri.zh} ${it.zh}`
+    it.kotak = { ...satukan(kiri, it), batas: it.kotak!.batas }
+    hilang.add(kiri)
+  }
+  return items.filter((i) => !hilang.has(i))
+}
+
+/** Sel yang sebaris disatukan, supaya angka di struk dan slip gaji tetap menempel pada labelnya. */
+function barisan(letak: Letak[], bingkai: (b: Baris) => NonNullable<PhotoItem['kotak']>, foto: { w: number }): Isi[][] {
+  const sel: Isi[] = letak.map((l) => ({ zh: l.b.teks, arti: '', harga: null, kotak: bingkai(l.b), l, sel: 1 }))
+  return perKolom(sel).map((kolom) => {
+    const tepi = (x: Isi) => [x.l.u - x.l.b.w / 2, x.l.u + x.l.b.w / 2] as const
+    const pasangan = kolom
+      .flatMap((a) => kolom.filter((b) => b !== a && tepi(b)[0] > tepi(a)[1] - 0.5 * a.l.b.h).map((b) => ({ a, b, d: selisih(a.l, b.l), x: tepi(b)[0] - tepi(a)[1] })))
+      .filter((p) => p.d < 0.6)
+      .sort((p, q) => p.d + p.x / foto.w - (q.d + q.x / foto.w))
+    const kananDari = new Map<Isi, Isi>()
+    const punyaKiri = new Set<Isi>()
+    for (const { a, b } of pasangan) {
+      if (kananDari.has(a) || punyaKiri.has(b)) continue
+      kananDari.set(a, b)
+      punyaKiri.add(b)
+    }
+    const baris = kolom.filter((i) => !punyaKiri.has(i)).map((i) => {
+      const b = [i]
+      for (let n = kananDari.get(i); n; n = kananDari.get(n)) b.push(n)
+      return b
+    })
+    return baris
+      .map((b) => b.reduce((a, x) => ({ ...a, zh: /[：:]$/.test(a.zh) ? a.zh + x.zh : `${a.zh} ${x.zh}`, kotak: satukan(a, x), sel: a.sel! + 1 })))
+      .filter((i) => HAN.test(i.zh) || /[A-Za-z]{3}/.test(i.zh))
+  })
+}
+
+/** Menyambung baris paragraf yang terpotong di tepi kertas. Baris berkolom dan poin bernomor dibiarkan. */
+function paragraf(kolom: Isi[][], jenis: PhotoResult['jenis']): Isi[] {
+  const out: Isi[] = []
+  for (const k of kolom) {
+    const kanan = Math.max(...k.map((i) => i.l.u + i.l.b.w / 2))
+    const kiri = Math.min(...k.map((i) => i.l.u - i.l.b.w / 2))
+    for (const [n, it] of k.entries()) {
+      const p = n ? out[out.length - 1] : undefined
+      const a = p?.akhir
+      const nyambung =
+        p && a &&
+        jenis !== 'papan' &&
+        a.sel === 1 && it.sel === 1 &&
+        !SELESAI.test(p.zh) &&
+        !PENANDA.test(it.zh) &&
+        a.l.u + a.l.b.w / 2 > kiri + (kanan - kiri) * 0.8 &&
+        Math.abs(a.l.b.h - it.l.b.h) < 0.35 * it.l.b.h &&
+        it.l.v - a.l.v < 2.2 * it.l.b.h
+      if (!nyambung) {
+        out.push({ ...it, akhir: it })
+        continue
+      }
+      p.zh = sambung(p.zh, it.zh)
+      p.akhir = it
+      p.kotak = { ...satukan(p, it), baris: p.kotak!.baris + 1 }
+    }
+  }
+  return out
+}
+
 /** Mengubah baris-baris lepas menjadi daftar yang enak dibaca: menu dengan harga, atau paragraf utuh. */
 export function susun(mentah: Baris[], foto: { w: number; h: number }): PhotoResult {
   // Angka 一 yang ditulis tegak sering terbaca sebagai garis.
@@ -152,7 +257,6 @@ export function susun(mentah: Baris[], foto: { w: number; h: number }): PhotoRes
     return { x: b.cx / foto.w, y: b.cy / foto.h, w: b.w / foto.w, h: b.h / foto.h, sudut: b.sudut, tegak: t, baris: 1 }
   }
 
-  type Isi = PhotoItem & { l: Letak; akhir?: Isi }
   const items: Isi[] = []
   const harga: (Letak & { n: number })[] = []
   for (const l of letak) {
@@ -165,14 +269,14 @@ export function susun(mentah: Baris[], foto: { w: number; h: number }): PhotoRes
     }
     if (!HAN.test(t) && !/[A-Za-z]{3}/.test(t)) continue
     const e = t.match(EKOR_HAN) ?? t.match(EKOR)
-    // "180公克" dan tanggal bukan harga.
-    const ekor = e && !/[：:\d年月日]$|^(?:電話|地址|日期|有效|淨重|凈重)/.test(e[1]!.trim()) ? e : null
+    // "180公克", tanggal, dan nomor ruang seperti "L506" bukan harga.
+    const ekor = e && !/[：:\d年月日]$|^(?:電話|地址|日期|有效|淨重|凈重)/.test(e[1]!.trim()) && !/[A-Za-z]\d+$/.test(t) ? e : null
     items.push({ zh: (ekor ? ekor[1]! : t).trim(), arti: '', harga: ekor ? (/\d/.test(ekor[2]!) ? angka(ekor[2]!) : angkaHan(ekor[2]!)) : null, kotak: bingkai(l.b), l })
   }
 
   // Harga yang berdiri sendiri dipasangkan ke nama di kirinya pada baris yang sama, mulai dari yang paling pas.
   const calon = harga
-    .flatMap((h) => items.filter((it) => it.harga == null && it.l.u < h.u).map((it) => ({ h, it, d: Math.abs(it.l.v - h.v) / Math.max(it.l.b.h, h.b.h), x: h.u - it.l.u })))
+    .flatMap((h) => items.filter((it) => it.harga == null && it.l.u < h.u).map((it) => ({ h, it, d: selisih(it.l, h), x: h.u - it.l.u })))
     .filter((c) => c.d < 0.8)
     .sort((a, b) => a.d + a.x / foto.w - (b.d + b.x / foto.w))
   const dipakai = new Set<unknown>()
@@ -186,43 +290,17 @@ export function susun(mentah: Baris[], foto: { w: number; h: number }): PhotoRes
   const semua = items.map((i) => i.zh).join('\n')
   const berharga = items.filter((i) => i.harga != null).length
   const tanda = (semua.match(/成分|有效日期|有效期限|保存期限|保存方法|過敏|淨重|凈重|內容量|營養標示|原產地|製造日期/g) ?? []).length
+  const resmi = /公告|通知|薪資|薪水|工資|班表|契約|同仁|注意事項|規定|申請|發票|收據|明細|統編|統一編號|合計|實發/.test(semua)
   const jenis: PhotoResult['jenis'] =
     tanda >= 2 ? 'label'
-    : berharga >= 2 && berharga >= items.length * 0.35 ? 'menu'
-    : /公告|通知|薪資|薪水|班表|契約|同仁|注意事項|規定|申請/.test(semua) || items.filter((i) => i.zh.length >= 12).length >= 4 ? 'dokumen'
+    : berharga >= 2 && berharga >= items.length * 0.35 && !resmi ? 'menu'
+    : resmi || items.filter((i) => i.zh.length >= 12).length >= 4 ? 'dokumen'
     : items.length <= 6 && median(items.map((i) => i.l.b.h)) > foto.h * 0.085 ? 'papan'
     : 'lain'
 
   let daftar = items
-  if (jenis !== 'menu' && !vertikal) {
-    daftar = []
-    for (const kolom of perKolom(items)) for (const [n, it] of kolom.entries()) {
-      const kanan = Math.max(...kolom.map((i) => i.l.u + i.l.b.w / 2))
-      const kiri = Math.min(...kolom.map((i) => i.l.u - i.l.b.w / 2))
-      const p = n ? daftar[daftar.length - 1] : undefined
-      const nyambung =
-        p &&
-        jenis !== 'papan' &&
-        !SELESAI.test(p.zh) &&
-        !PENANDA.test(it.zh) &&
-        p.akhir!.l.u + p.akhir!.l.b.w / 2 > kiri + (kanan - kiri) * 0.8 &&
-        Math.abs(p.akhir!.l.b.h - it.l.b.h) < 0.35 * it.l.b.h &&
-        it.l.v - p.akhir!.l.v < 2.2 * it.l.b.h
-      if (!nyambung) {
-        daftar.push({ ...it, akhir: it })
-        continue
-      }
-      p.zh = sambung(p.zh, it.zh)
-      p.akhir = it
-      const a = p.kotak!
-      const b = it.kotak!
-      const atas = Math.min(a.y - a.h / 2, b.y - b.h / 2)
-      const bawah = Math.max(a.y + a.h / 2, b.y + b.h / 2)
-      const l = Math.min(a.x - a.w / 2, b.x - b.w / 2)
-      const r = Math.max(a.x + a.w / 2, b.x + b.w / 2)
-      p.kotak = { ...a, x: (l + r) / 2, y: (atas + bawah) / 2, w: r - l, h: bawah - atas, baris: a.baris + 1 }
-    }
-  }
+  if (jenis === 'menu') daftar = gabungNama(items, harga)
+  else if (!vertikal) daftar = paragraf(barisan(letak, bingkai, foto), jenis)
 
   const peringatan: string[] = []
   if (jenis === 'label') {

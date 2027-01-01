@@ -11,6 +11,7 @@ const KATA = (p: number) =>
 export function Ucap({ text }: { text: string }) {
   const [mic, setMic] = useState<Listening | null>(null)
   const [teks, setTeks] = useState('')
+  const [kabar, setKabar] = useState('')
   const [err, setErr] = useState('')
   const [hasil, setHasil] = useState<{ nilai: Nilai[]; persen: number; terdengar: string } | null>(null)
   const ref = useRef<Listening | null>(null)
@@ -29,9 +30,11 @@ export function Ucap({ text }: { text: string }) {
     setHasil(null)
     setErr('')
     setTeks('')
+    setKabar('')
     setMic(
       listen('zh', {
         interim: setTeks,
+        kabar: setKabar,
         done: (t) => {
           setMic(null)
           if (!t) return setErr('Tidak terdengar suara. Ketuk lagi, lalu bicara lebih dekat.')
@@ -51,7 +54,7 @@ export function Ucap({ text }: { text: string }) {
         {mic ? <Square fill="currentColor" /> : <Mic />}
         {mic ? 'Selesai' : hasil ? 'Ucapkan lagi' : 'Coba ucapkan'}
       </button>
-      {mic && <p className="halus" role="status" lang={teks ? 'zh-Hant-TW' : 'id'}>{teks || 'Mendengarkan…'}</p>}
+      {mic && <p className="halus" role="status" lang={teks ? 'zh-Hant-TW' : 'id'}>{teks || kabar || 'Mendengarkan…'}</p>}
       {err && <p className="pesan salah" role="alert">{err}</p>}
       {hasil && (
         <div className="ucap-hasil" role="status">

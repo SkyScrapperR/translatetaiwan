@@ -1,11 +1,63 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { kataHilang } from '../src/lib/cek'
-import { angkaJelas, istilah, pecah, rapikan, susunPerintah, tanpaNya } from '../src/lib/istilah'
+import { angkaJelas, bakukan, hariIndonesia, jamMandarin, perjelasMandarin } from '../src/lib/bahasa-chat'
+import { betulkanEjaan, istilah, pecah, rapikan, susunPerintah, tanpaNya } from '../src/lib/istilah'
 import { missingNumbers } from '../src/lib/numbers'
 import { looksSimplified } from '../src/lib/tradisional'
 
+describe('bahasa chat sebelum diterjemahkan', () => {
+  it('singkatan dan bahasa lisan menjadi baku', () => {
+    expect(bakukan('klo bs aku mau ijin bsk, soalnya lg gk enak badan')).toBe('kalau bisa aku mau izin besok, soalnya lagi tidak enak badan')
+    expect(bakukan('Bentar, kerjain ini dulu deh. Udah dibersihin blm?')).toBe('Sebentar, kerjakan ini dulu. Sudah dibersihkan belum?')
+    expect(bakukan('Kak, enak bgt nih wkwkwk')).toBe('enak sekali')
+    expect(bakukan('Kok lama sih?')).toBe('Kenapa lama?')
+    expect(bakukan('Besok aku masuk jam 6, klo ujan di dalem?')).toBe('Besok aku masuk kerja jam 6, kalau hujan di dalam?')
+    expect(bakukan('Tamu masuk jam 3. ')).toBe('Tamu masuk jam 3.')
+    expect(bakukan('gatau naronya dmn')).toBe('tidak tahu menaruhnya di mana')
+  })
+  it('tidak merusak kata yang mirip', () => {
+    for (const s of ['Jaraknya 5 km.', 'Saya ketemu dr. Budi dari HR.', 'Tolong buat kopi di ruangan dalam, tadi kemarin.', 'Saya mau beli tahu.', 'Kamar 208 jam 8.30', 'Mandi dulu, kopinya dingin.']) expect(bakukan(s)).toBe(s)
+  })
+  it('titik ribuan dan "ribu" menjadi angka utuh', () => {
+    expect(bakukan('Gaji 28.500 dipotong 2,5 ribu, bukan 1.000.000')).toBe('Gaji 28500 dipotong 2500, bukan 1000000')
+    expect(bakukan('dua puluh delapan ribu lima ratus')).toBe('dua puluh delapan ribu lima ratus')
+  })
+  it('jam dihitung, "setengah tujuh" adalah 6:30', () => {
+    const j = (s: string) => jamMandarin(s).map(([, zh]) => zh)
+    expect(j('Kumpul jam setengah tujuh pagi')).toEqual(['早上6點半'])
+    expect(j('jam 1 siang, jam 12 siang, pukul 11 siang')).toEqual(['下午1點', '中午12點', '上午11點'])
+    expect(j('jam tujuh kurang seperempat malam, jam 8 lewat 10')).toEqual(['晚上6點45分', '8點10分'])
+    expect(j('jam 14.30 dan jam 2 malam')).toEqual(['14點半', '凌晨2點'])
+    expect(j('Kerja 8 jam, datang jam 3')).toEqual([])
+  })
+  it('nama hari tidak tertukar dengan berapa kali seminggu', () => {
+    expect(hariIndonesia('每週三公休，下禮拜五開會')).toEqual([['每週三', 'setiap hari Rabu'], ['下禮拜五', 'hari Jumat minggu depan']])
+    expect(hariIndonesia('星期一到星期日').map(([, b]) => b)).toEqual(['hari Senin', 'hari Minggu'])
+    expect(hariIndonesia('每週三天，一週兩次')).toEqual([])
+  })
+  it('等一下 dan 找你 dibedakan dari arti lainnya', () => {
+    expect(perjelasMandarin('等一下主管要來')).toBe('待會主管要來')
+    for (const s of ['請等一下', '等一下！', '等一下再說', '我去找你', '找你老闆']) expect(perjelasMandarin(s)).toBe(s)
+    expect(perjelasMandarin('找你一百二十元')).toBe('找零120元給你')
+  })
+  it('uang ditulis angka, perintah 把 dipisah dari orang yang disebut sebelumnya', () => {
+    expect(perjelasMandarin('低消一百元，兩塊錢')).toBe('低消100元，2元')
+    expect(perjelasMandarin('加大要多十塊，要嗎？')).toBe('加大要多10元，要嗎？')
+    expect(perjelasMandarin('一個八十，兩個一百五。')).toBe('一個80元，兩個150元。')
+    expect(perjelasMandarin('一箱六百，一個月兩萬八，一人兩百五')).toBe('一箱600元，一個月28000元，一人250元')
+    for (const s of ['四個人二十分鐘', '一塊蛋糕', '三個人', '一個二十歲的人', '兩個小時十分鐘', '一塊去']) expect(perjelasMandarin(s)).toBe(s)
+    expect(perjelasMandarin('主管要來，把廚房整理乾淨')).toBe('主管要來。請把廚房整理乾淨')
+    expect(perjelasMandarin('他吃完飯，把碗洗了')).toBe('他吃完飯，把碗洗了')
+  })
+})
+
 describe('istilah untuk penerjemah di HP', () => {
+  it('istilah buatan sendiri didahulukan', () => {
+    expect(istilah('Bu Lin ada di lobi', 'id', 'zh', [['Bu Lin', '林姐'], ['lobi', '前廳']])).toEqual([['Bu Lin', '林姐'], ['lobi', '前廳']])
+    expect(istilah('林姐在嗎', 'zh', 'id', [['Bu Lin', '林姐']])).toEqual([['林姐', 'Bu Lin']])
+    expect(istilah('Lin is here', 'en', 'zh', [['Lin', '林姐']])).toEqual([])
+  })
   it('istilah panjang menang dari yang pendek', () => {
     expect(istilah('大後天早退', 'zh', 'id').map(([a]) => a)).toEqual(['大後天', '早退'])
     expect(istilah('uang lembur dan lembur', 'id', 'zh')).toEqual([['uang lembur', '加班費'], ['lembur', '加班']])
@@ -15,13 +67,15 @@ describe('istilah untuk penerjemah di HP', () => {
     expect(istilah('Saya dari Bali', 'id', 'zh')).toEqual([['Bali', '峇里島']])
   })
   it('semua istilah Mandarin memakai aksara Tradisional', async () => {
-    const isi = (await import('node:fs')).readFileSync('src/lib/istilah.ts', 'utf8').split('const MILIK')[0]!
+    const isi = (await import('node:fs')).readFileSync('src/data/istilah.ts', 'utf8')
     const zh = [...isi.matchAll(/'([^']*\p{Script=Han}[^']*)'/gu)].map((m) => m[1]!)
     expect(zh.length).toBeGreaterThan(120)
     expect(zh.filter(looksSimplified)).toEqual([])
   })
   it('membuang -nya pada benda, membiarkan kata yang memang berakhiran itu', () => {
-    expect(tanpaNya('Kopernya berat, listriknya mati.')).toBe('Koper berat, listrik mati.')
+    expect(tanpaNya('Kopernya berat, listriknya mati.')).toBe('Koper itu berat, listrik itu mati.')
+    expect(tanpaNya('Remote AC-nya hilang. Tolong ganti gasnya.')).toBe('Remote AC itu hilang. Tolong ganti gas.')
+    expect(tanpaNya('Airnya dari mana, harganya?')).toBe('Air itu dari mana, harga?')
     for (const s of ['Hanya dia yang punya.', 'Istrinya bertanya, biasanya sepertinya semuanya.', 'Sebenarnya akhirnya selesai.', 'Saya mau tanya.']) expect(tanpaNya(s)).toBe(s)
   })
   it('jam dan harga percakapan menjadi angka', () => {
@@ -35,9 +89,16 @@ describe('istilah untuk penerjemah di HP', () => {
     expect(susunPerintah('HP saya hilang', 'id', 'zh')).toBe('参考下面的翻译：\nHP 翻译成 手機\n\n将以下文本翻译为繁体中文，注意只需要输出翻译后的结果，不要额外解释：\n\nHP saya hilang')
     expect(susunPerintah('你好', 'zh', 'en')).toMatch(/^将以下文本翻译为英语/)
   })
+  it('istilah yang salah salin dibetulkan, kata lain dibiarkan', () => {
+    expect(betulkanEjaan('Sapit ada di sana.', [['筷子', 'sumpit']])).toBe('Sumpit ada di sana.')
+    expect(betulkanEjaan('Ada dua romban malam ini', [['兩團', 'dua rombongan']])).toBe('Ada dua rombongan malam ini')
+    expect(betulkanEjaan('Saya akan mengantar kamu, sumpitnya ada.', [['載你', 'mengantarmu'], ['筷子', 'sumpit']])).toBe('Saya akan mengantar kamu, sumpitnya ada.')
+  })
   it('merapikan keluaran model', () => {
     expect(rapikan('**印尼语：**  \nMasakan ini pakai arak.\n\n**中文：** 這道菜', '這道菜', 'id')).toBe('Masakan ini pakai arak.')
     expect(rapikan('gaji saya 28.500 NT$, bukan 25.000 yuan.', 'x', 'id')).toBe('Gaji saya NT$28.500, bukan NT$25.000.')
+    expect(rapikan('Minimal seratus rupiah atau Rp 100', '低消一百元', 'id')).toBe('Minimal seratus dolar Taiwan atau NT$100')
+    expect(rapikan('50.000 rupiah', '五萬印尼盾', 'id')).toBe('50.000 rupiah')
     expect(rapikan('你好嗎?你們來自巴厘島', 'x', 'zh', true)).toBe('您好嗎？你們來自峇里島')
   })
   it('teks panjang dipecah tanpa kehilangan isi', () => {
@@ -56,6 +117,9 @@ describe('kata penting yang hilang', () => {
   it('memperingatkan saat hari atau larangan hilang', () => {
     expect(kataHilang('我後天加班', 'zh', 'Besok saya lembur', 'id')).toEqual(['後天'])
     expect(kataHilang('Jangan nyalakan mesin', 'id', '打開機器', 'zh')).toEqual(['Jangan'])
+    expect(kataHilang('Aku tidak makan sapi', 'id', '我不吃豬肉', 'zh')).toEqual(['sapi'])
+    expect(kataHilang('湯是豬骨熬的，有花生', 'zh', 'Supnya dari tulang sapi, ada kacang', 'id')).toEqual(['豬'])
+    expect(kataHilang('我住酒店，喝牛奶', 'zh', 'Saya tinggal di hotel, minum susu', 'id')).toEqual([])
     expect(kataHilang('Besok jam berapa?', 'id', '幾點上班？', 'zh')).toEqual(['Besok'])
   })
   it('diam untuk terjemahan yang wajar', () => {

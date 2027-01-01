@@ -1,6 +1,7 @@
 import type { Wllama } from '@wllama/wllama'
-import { angkaJelas, pecah, rapikan, susunPerintah } from './istilah'
+import { betulkanEjaan, istilah, mudahkan, pecah, rapikan, susunPerintah } from './istilah'
 import { isiBerkas, paketSiap, wllamaUrl } from './paket'
+import { getState } from './store'
 import type { Lang, Tone } from './types'
 
 /** Penerjemah yang berjalan di HP. Model dimuat saat pertama dipakai dan dilepas kalau aplikasi lama ditinggal. */
@@ -106,8 +107,9 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
       if (!sudahDimuat()) o.onTahap?.({ muat: true })
       const w = await siapkan()
       const sopan = o.tone === 'tamu' || o.tone === 'atasan'
+      const sendiri = getState().istilah
       let hasil = ''
-      for (const bagian of pecah(from === 'zh' ? angkaJelas(text) : text, from)) {
+      for (const bagian of pecah(mudahkan(text, from), from)) {
         o.signal?.throwIfAborted()
         if (!bagian.trim()) {
           hasil += bagian
@@ -115,7 +117,7 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
         }
         let mentah = ''
         const alir = await w.createChatCompletion({
-          messages: [{ role: 'user', content: susunPerintah(bagian.trim(), from, to) }],
+          messages: [{ role: 'user', content: susunPerintah(bagian.trim(), from, to, sendiri) }],
           max_tokens: 400,
           temperature: 0,
           stream: true,
@@ -127,6 +129,7 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
         }
         o.signal?.throwIfAborted()
         let rapi = rapikan(mentah, bagian, to, sopan)
+        if (to === 'id') rapi = betulkanEjaan(rapi, istilah(bagian, from, to, sendiri))
         if (to === 'zh') rapi = rapikan(await (await import('./tradisional')).toTaiwan(rapi), bagian, to, sopan)
         if (!rapi) throw new Error('hasil kosong')
         hasil += (hasil && to !== 'zh' && !/\s$/.test(hasil) ? ' ' : '') + rapi

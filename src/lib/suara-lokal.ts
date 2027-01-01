@@ -1,6 +1,7 @@
 import workletUrl from './rekam.worklet.js?url&no-inline'
 import { isiBerkas, paketSiap, tinyRelaxedUrl, tinyUrl } from './paket'
 import type { Dengar, Listening } from './speech'
+import { getState } from './store'
 import type { DariSuara, KeSuara, KodeSuara } from './suara.worker'
 
 /** Mendengar tanpa internet: merekam lewat mikrofon, berhenti sendiri setelah hening, dan mengenali kata di HP. */
@@ -57,25 +58,31 @@ function ke16k(x: Float32Array, dari: number): Float32Array {
   return out
 }
 
-/** Menentukan kapan orang selesai bicara dari keras lemahnya suara, mengikuti bising sekitar. */
+/**
+ * Menentukan kapan orang selesai bicara dari keras lemahnya suara. Bising sekitar diukur dari bagian tersepi
+ * 4 detik terakhir, lalu seluruh rekaman dinilai ulang dengan ukuran itu. Jadi kipas dapur tidak dianggap orang
+ * bicara, dan orang yang langsung bicara begitu tombol diketuk tetap terhitung.
+ */
 export function pendengarHening(o = { hening: 1.3, kosong: 8, maks: 40 }) {
-  let latar = 0.01
-  let puncak = 0
-  let bicara = 0
-  let diam = 0
+  const semua: [kuat: number, detik: number][] = []
   let total = 0
   return (kuat: number, detik: number): 'lanjut' | 'selesai' | 'kosong' => {
+    semua.push([kuat, detik])
     total += detik
-    const ambang = Math.max(0.006, latar * 2.5, puncak * 0.18)
-    if (kuat > ambang) {
-      bicara += detik
-      diam = 0
-      puncak = Math.max(puncak * 0.98, kuat)
-    } else {
-      diam += detik
-      latar = latar * 0.9 + kuat * 0.1
-    }
     if (total >= o.maks) return 'selesai'
+    const baru = semua.slice(-Math.ceil(4 / detik)).map(([k]) => k).sort((a, b) => a - b)
+    const latar = baru[Math.floor(baru.length * 0.15)]!
+    const urut = semua.map(([k]) => k).sort((a, b) => a - b)
+    const puncak = urut[Math.floor(urut.length * 0.95)]!
+    const ambang = Math.max(0.006, latar * 1.8, puncak * 0.18)
+    let bicara = 0
+    let diam = 0
+    for (const [k, d] of semua) {
+      if (k > ambang) {
+        bicara += d
+        diam = 0
+      } else diam += d
+    }
     if (bicara < 0.25) return total >= o.kosong ? 'kosong' : 'lanjut'
     return diam >= o.hening ? 'selesai' : 'lanjut'
   }
@@ -86,6 +93,10 @@ const PESAN_MIC: Record<string, string> = {
   NotFoundError: 'Mikrofon tidak ditemukan.',
   NotReadableError: 'Mikrofon sedang dipakai aplikasi lain.',
 }
+
+/** Nama yang diajarkan pengguna membantu pengenal suara. Kata biasa tidak dikirim karena bisa muncul sendiri di hasil. */
+const namaSendiri = (kode: KodeSuara) =>
+  getState().istilah.filter(([id]) => /^\p{Lu}/u.test(id)).slice(0, 12).map(([id, zh]) => (kode === 'zh' ? zh : id)).join(' ')
 
 export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
   let usai = false
@@ -116,6 +127,9 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
     lepas()
     f()
   }
+  let sendiri = false
+  let teks = ''
+  let berubah = Infinity
   const stop = () => {
     if (berhenti || usai) return
     berhenti = true
@@ -142,7 +156,8 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
         const k = hening(rms(x), x.length / 16000)
         if (w) kirim(w, { t: 'pcm', x }, [x.buffer])
         else tunggu.push(x)
-        if (k === 'selesai') stop()
+        // Di tempat yang sangat bising, teks yang tidak bertambah lagi juga tanda orangnya sudah selesai.
+        if (k === 'selesai' || performance.now() - berubah > 3500) stop()
         else if (k === 'kosong') {
           if (w) kirim(w, { t: 'batal' })
           akhiri(() => on.error('Tidak terdengar suara. Ketuk lagi, lalu bicara lebih dekat.'))
@@ -156,14 +171,17 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
       const siap = await siapkan(kode)
       if (usai) return
       dengar = (m) => {
-        if (m.t === 'sementara') on.interim(m.teks)
-        else if (m.t === 'hasil') akhiri(() => on.done(m.teks))
+        if (m.t === 'sementara') {
+          if (m.teks && m.teks !== teks) berubah = performance.now()
+          teks = m.teks
+          on.interim(m.teks)
+        } else if (m.t === 'hasil') akhiri(() => (m.teks || sendiri ? on.done(m.teks) : on.error('Suaranya belum jelas. Ulangi lebih dekat ke mikrofon.')))
         else if (m.t === 'galat') {
           tutup()
           akhiri(() => on.error('Pengenal suara di HP gagal jalan. Tutup aplikasi lain, lalu coba lagi.'))
         }
       }
-      kirim(siap, { t: 'mulai', kode })
+      kirim(siap, { t: 'mulai', kode, nama: namaSendiri(kode) })
       for (const x of tunggu.splice(0)) kirim(siap, { t: 'pcm', x }, [x.buffer])
       w = siap
       if (berhenti) kirim(siap, { t: 'selesai' })
@@ -174,7 +192,10 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
   })()
 
   return {
-    stop,
+    stop: () => {
+      sendiri = true
+      stop()
+    },
     cancel: () => {
       if (w) kirim(w, { t: 'batal' })
       akhiri(() => {})

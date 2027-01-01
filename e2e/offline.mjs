@@ -125,6 +125,31 @@ await p.evaluate(() => scrollTo(0, 0))
 await p.screenshot({ path: SHOTS + 'offline-4-menu.png' })
 await p.locator('.bacafoto').scrollIntoViewIfNeeded()
 await p.screenshot({ path: SHOTS + 'offline-5-daftar.png' })
+// Foto yang sama tapi rebah: HP dimiringkan atau gambar dari LINE tanpa keterangan arah.
+const rebah = await lukis.evaluate(async (b64) => {
+  const b = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + b64)).blob())
+  const c = Object.assign(document.createElement('canvas'), { width: b.height, height: b.width })
+  const x = c.getContext('2d')
+  x.translate(0, b.width)
+  x.rotate(-Math.PI / 2)
+  x.drawImage(b, 0, 0)
+  return c.toDataURL('image/jpeg', 0.8).split(',')[1]
+}, menu.buffer.toString('base64'))
+// Dikirim lewat jalur "Bagikan", persis seperti dari galeri HP.
+t = Date.now()
+await p.evaluate(async (b64) => {
+  const d = new FormData()
+  d.set('foto', new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'menu.jpg')
+  await fetch('/bagikan', { method: 'POST', body: d })
+}, rebah)
+await p.goto(URL_APP + '?kiriman=1#foto')
+await p.locator('.bacafoto').waitFor({ timeout: 60_000 })
+await p.waitForFunction(() => document.querySelector('.bacafoto') && !document.querySelector('.bacafoto [role=status]'), null, { timeout: 120_000 })
+const zhRebah = await p.locator('.bacafoto .zh').allInnerTexts()
+const arahFoto = await p.locator('.berlapis img').evaluate((i) => i.naturalWidth / i.naturalHeight)
+cek('foto rebah yang dibagikan dari galeri ditegakkan dan dibaca', MENU.every(([a]) => zhRebah.some((z) => z.replace(/[() （）]/g, '') === a.replace(/[（）]/g, ''))) && arahFoto > 1, `${Date.now() - t} ms, ${zhRebah.length} baris`)
+await p.evaluate(() => scrollTo(0, 0))
+await p.screenshot({ path: SHOTS + 'offline-4b-rebah.png' })
 const umum = await gambar(`<div class=k style="background:#fff;transform:rotate(1.5deg);line-height:1.6;font-size:28px"><h2 style="text-align:center">員工公告</h2>一、一月十日有團體客人四十五位，請全員於上午七點半前到餐廳集合。<br>二、宿舍晚上十一點後請保持安靜。</div>`, 1000, 560)
 await p.bringToFront()
 await p.locator('input[type=file]').last().setInputFiles(umum)
@@ -156,7 +181,46 @@ for (const [teks, dari, ke, harap] of [
   const h = await terjemah(teks, dari, ke)
   cek(teks, harap.test(h.hasil) && /di HP ini/.test(h.mesin), `=> ${h.hasil} (${h.ms} ms)`)
 }
+
+// Istilah sendiri, lalu chat Mandarin yang dibagikan dari LINE.
+await p.getByRole('button', { name: 'Pengaturan' }).click()
+await p.locator('.istilah input').nth(0).fill('Bu Lin')
+await p.locator('.istilah input').nth(1).fill('林姐')
+await p.getByRole('button', { name: 'Tambah istilah' }).click()
+await p.locator('.istilah li').waitFor()
+await p.screenshot({ path: SHOTS + 'offline-6b-istilah.png' })
+await p.keyboard.press('Escape')
+const lin = await terjemah('Kopernya ditaruh Bu Lin di mana?', 'id', 'zh')
+cek('istilah sendiri dipakai', /林姐/.test(lin.hasil), lin.hasil)
+await p.evaluate(async () => {
+  const d = new FormData()
+  d.set('teks', '林姐說明天早上六點半集合，不要遲到。')
+  await fetch('/bagikan', { method: 'POST', body: d })
+})
+await p.goto(URL_APP + '?kiriman=1#terjemah')
+await p.locator('.hasil').waitFor({ timeout: 90_000 })
+const line = (await riwayat()).text
+cek('chat Mandarin dari LINE langsung diartikan, arahnya ditebak sendiri', /Bu Lin/.test(line) && /6[.:]30/.test(line) && /jangan/i.test(line) && !p.url().includes('kiriman'), line)
+await p.screenshot({ path: SHOTS + 'offline-6c-line.png' })
 await ctx.close()
+
+// Dapur bising: kipas dan dentang piring, suara orang 5 sampai 8 dB di atasnya.
+for (const [berkasSuara, tombol, harap] of [
+  ['suara-bising-id.wav', 'Bicara Indonesia', /28\.?500|dua puluh delapan ribu/i],
+  ['suara-bising-id2.wav', 'Bicara Indonesia', /seprai|kamar/i],
+  ['suara-bising-zh.wav', 'Bicara Mandarin', /廚房/],
+]) {
+  await tanpaInternet(berkasSuara)
+  await p.getByLabel('Dari bahasa').selectOption(/zh/.test(berkasSuara) ? 'zh' : 'id')
+  const mulai = Date.now()
+  await p.getByRole('button', { name: new RegExp('^' + tombol) }).click()
+  await p.locator('.mic:not(.nyala)').waitFor({ timeout: 60_000 })
+  const lama = Date.now() - mulai
+  await p.locator('.hasil, .pesan.salah').first().waitFor({ timeout: 60_000 })
+  const teks = (await p.locator('.pesan.salah').count()) ? await p.locator('.pesan.salah').first().innerText() : (await riwayat()).source
+  cek('mikrofon di tempat bising: ' + berkasSuara, harap.test(teks) && lama < 14_000, `"${teks}" berhenti setelah ${lama} ms`)
+  await ctx.close()
+}
 
 // Suara Mandarin: latihan ucapan, lalu lawan bicara di tab Ngobrol.
 await tanpaInternet('suara-zh.wav')

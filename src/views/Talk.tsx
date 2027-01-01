@@ -23,12 +23,13 @@ const KATA: Record<Lang, { mic: string; stop: string; ketik: string; kirim: stri
 }
 let nextId = 1
 
-function Pane({ who, lang, messages, mic, interim, err, onMic, onSend, onError, balik }: {
+function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, onError, balik }: {
   who: Who
   lang: Lang
   messages: Message[]
   mic: boolean
   interim: string
+  kabar: string
   err: string
   onMic(): void
   onSend(t: string): void
@@ -63,6 +64,7 @@ function Pane({ who, lang, messages, mic, interim, err, onMic, onSend, onError, 
           )
         })}
         {interim && <div className="kata sendiri"><p>{interim}</p></div>}
+        {kabar && <p className="kosong" role="status" lang="id">{kabar}</p>}
         <div ref={end} />
       </div>
       {err && <p className="pesan salah" role="alert">{err}</p>}
@@ -88,6 +90,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
   const [putar, setPutar] = useState(true)
   const [aktif, setAktif] = useState<Who | null>(null)
   const [interim, setInterim] = useState('')
+  const [kabar, setKabar] = useState('')
   const [err, setErr] = useState<{ who: Who; msg: string } | null>(null)
   const mic = useRef<Listening | null>(null)
 
@@ -122,11 +125,13 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
     mic.current?.cancel()
     setErr(null)
     setInterim('')
+    setKabar('')
     hangatkan()
     primeSpeech()
     setAktif(who)
     mic.current = listen(who === 'saya' ? saya : dia, {
       interim: setInterim,
+      kabar: setKabar,
       done: (t) => {
         setAktif(null)
         setInterim('')
@@ -147,6 +152,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
       messages={messages}
       mic={aktif === who}
       interim={aktif === who ? interim : ''}
+      kabar={aktif === who && !interim ? kabar : ''}
       err={err?.who === who ? err.msg : ''}
       onMic={() => toggleMic(who)}
       onSend={(t) => {

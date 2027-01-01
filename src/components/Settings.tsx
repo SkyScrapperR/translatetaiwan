@@ -7,6 +7,7 @@ import type { Lang, ReadingMode } from '../lib/types'
 import { usePaket } from '../lib/paket'
 import { pasangAplikasi, usePasang } from '../lib/pasang'
 import { Dialog } from './Dialog'
+import { Istilah } from './Istilah'
 import { Paket } from './Paket'
 
 const MODES: [ReadingMode, string, string][] = [
@@ -118,6 +119,7 @@ export function Settings({ onClose }: { onClose(): void }) {
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
       <Paket />
       {!paket.terjemah.siap && <Bawaan />}
+      <Istilah />
       {bisaPasang && (
         <section>
           <h3>Pasang ke layar utama</h3>

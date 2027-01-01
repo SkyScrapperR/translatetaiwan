@@ -32,8 +32,28 @@ self.addEventListener('activate', (e) => {
   )
 })
 
+/** Foto atau teks yang dibagikan dari LINE dan galeri. Disimpan sebentar, lalu diambil halaman yang dibuka. */
+async function terima(req) {
+  let tab = 'terjemah'
+  try {
+    const d = await req.formData()
+    const foto = d.get('foto')
+    const teks = [d.get('teks'), d.get('judul'), d.get('tautan')].find((t) => typeof t === 'string' && t.trim()) ?? ''
+    await caches.delete('kiriman')
+    const c = await caches.open('kiriman')
+    if (foto && typeof foto !== 'string' && foto.size) {
+      tab = 'foto'
+      await c.put('/kiriman/foto', new Response(foto, { headers: { 'content-type': foto.type } }))
+    } else await c.put('/kiriman/teks', new Response(teks.slice(0, 1000)))
+  } catch {
+    // Kiriman rusak: aplikasi tetap terbuka seperti biasa.
+  }
+  return Response.redirect('/?kiriman=1#' + tab, 303)
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
+  if (e.request.method === 'POST' && url.origin === location.origin && url.pathname === '/bagikan') return e.respondWith(terima(e.request))
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
   if (e.request.mode === 'navigate') {
     // Halaman selalu mencoba versi terbaru dulu, lalu jatuh ke simpanan kalau sinyal hilang atau lambat.

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import wllamaUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url'
 import ortUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url&no-inline'
 import tinyUrl from '../assets/tinyasr/tinyasr.wasm?url'
 import tinyRelaxedUrl from '../assets/tinyasr/tinyasr-relaxed.wasm?url'
 import { PAKET, POTONG, type Berkas, type NamaPaket } from '../data/paket'
@@ -22,7 +23,7 @@ export type StatusPaket = Record<NamaPaket, Bagian> & { fase: Fase; pesan?: stri
 
 /** Yang kecil lebih dulu, supaya suara dan foto sudah bisa dipakai selagi terjemahan masih diunduh. */
 export const URUTAN: NamaPaket[] = ['suara', 'foto', 'terjemah']
-export { wllamaUrl, ortUrl, tinyUrl, tinyRelaxedUrl }
+export { wllamaUrl, ortUrl, ortMjsUrl, tinyUrl, tinyRelaxedUrl }
 
 interface Potong {
   paket: NamaPaket
@@ -239,4 +240,5 @@ export async function hapusPaket(p: NamaPaket): Promise<void> {
 
 export const tulisUkuran = (n: number) => (n >= 1e9 ? (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' GB' : Math.round(n / 1e6) + ' MB')
 
-if (typeof navigator !== 'undefined' && typeof document !== 'undefined') void cekPaket()
+/** Selesai setelah isi penyimpanan diperiksa. Kiriman dari aplikasi lain datang sebelum itu, jadi perlu menunggu. */
+export const paketDiperiksa: Promise<void> = typeof navigator !== 'undefined' && typeof document !== 'undefined' ? cekPaket() : Promise.resolve()

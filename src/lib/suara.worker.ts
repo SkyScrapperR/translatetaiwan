@@ -3,7 +3,7 @@ export type KodeSuara = 'id' | 'zh' | 'en'
 export type KeSuara =
   | { t: 'mesin'; wasm: string; cadangan: string; vad: Blob }
   | { t: 'muat'; kode: KodeSuara; model: Blob }
-  | { t: 'mulai'; kode: KodeSuara }
+  | { t: 'mulai'; kode: KodeSuara; nama?: string }
   | { t: 'pcm'; x: Float32Array }
   | { t: 'selesai' }
   | { t: 'batal' }
@@ -92,14 +92,14 @@ function pasang(kode: KodeSuara, isi: Uint8Array) {
   model.set(kode, m)
 }
 
-function seluruh(kode: KodeSuara, pcm: Float32Array): string {
+function seluruh(kode: KodeSuara, pcm: Float32Array, nama: string): string {
   const n = 256
   const err = x.tinyasr_alloc(n)
   const f = dengan(nol(BAHASA[kode]), (l) => x.tinyasr_file_new(model.get(kode)!, l, BALOK, err, n))
   const pesan = f ? '' : baca(err)
   x.tinyasr_dealloc(err, n)
   if (!f) throw new Error(pesan)
-  dengan(nol(KONTEKS[kode]), (k) => x.tinyasr_file_set_context(f, k, 0, 0, 1.5))
+  dengan(nol(`${KONTEKS[kode]} ${nama}`.trim()), (k) => x.tinyasr_file_set_context(f, k, 0, 0, 1.5))
   dengan(bytes(pcm), (p) => x.tinyasr_file_push(f, p, pcm.length))
   x.tinyasr_file_finish(f)
   const w: Kata[] = []
@@ -110,6 +110,7 @@ function seluruh(kode: KodeSuara, pcm: Float32Array): string {
 
 interface Sesi {
   kode: KodeSuara
+  nama: string
   p: number
   semua: Float32Array[]
   antre: Float32Array[]
@@ -170,7 +171,7 @@ async function tangani(m: KeSuara) {
       const err = x.tinyasr_alloc(n)
       const p = dengan(nol(BAHASA[m.kode]), (l) => x.tinyasr_session_new(model.get(m.kode)!, l, x.tinyasr_clock(), BALOK, 0, err, n))
       x.tinyasr_dealloc(err, n)
-      sesi = { kode: m.kode, p, semua: [], antre: [], kata: [], jalan: false }
+      sesi = { kode: m.kode, nama: m.nama ?? '', p, semua: [], antre: [], kata: [], jalan: false }
       return
     }
     case 'pcm':
@@ -181,7 +182,7 @@ async function tangani(m: KeSuara) {
       return
     case 'selesai': {
       if (!sesi) return
-      const { kode, semua } = sesi
+      const { kode, nama, semua } = sesi
       tutup()
       const pcm = new Float32Array(semua.reduce((n, c) => n + c.length, 0))
       let at = 0
@@ -189,7 +190,7 @@ async function tangani(m: KeSuara) {
         pcm.set(c, at)
         at += c.length
       }
-      return kirim({ t: 'hasil', teks: seluruh(kode, pcm) })
+      return kirim({ t: 'hasil', teks: seluruh(kode, pcm, nama) })
     }
     case 'batal':
       return tutup()

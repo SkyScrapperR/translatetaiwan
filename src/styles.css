@@ -94,6 +94,7 @@ select option { color: #14302c; background: #fff; }
 .kotak textarea { display: block; width: 100%; min-height: 6.5rem; padding: 1rem 3.2rem .6rem 1rem; border: 0; outline: 0; resize: none; background: transparent; font-size: 1.3125rem; line-height: 1.4; }
 .kotak textarea::placeholder { color: var(--tinta-2); opacity: 1; }
 .tulis:focus-within { box-shadow: 0 0 0 2px var(--biru); }
+.tempel { position: absolute; right: .9rem; bottom: .1rem; }
 .hapus { position: absolute; top: .5rem; right: .4rem; color: var(--tinta-2); }
 .tulis .pilihan { padding: 0 1rem; }
 .tulis .pilihan legend { float: none; width: 100%; padding: 0 0 .3rem; }
@@ -311,6 +312,11 @@ dialog::backdrop { background: rgb(8 18 28 / .6); }
 .pengaturan section:first-of-type { border-top: 0; padding-top: 0; }
 .pengaturan .ai .tombol > p { flex: 1 1 10rem; font-weight: 600; }
 .pengaturan summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9375rem; color: var(--tinta-2); text-decoration: underline; text-underline-offset: .2em; }
+.istilah ul { width: 100%; background: var(--muka); border-radius: 8px; }
+.istilah li { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: .6rem; padding: .2rem .3rem .2rem .9rem; overflow-wrap: anywhere; }
+.istilah li + li { border-top: 1px solid var(--batas); }
+.istilah li [lang] { color: var(--biru); font-weight: 600; }
+.istilah .isian input { min-height: 48px; font-size: 1.0625rem; }
 .pilihan.tegak legend { float: none; width: 100%; padding-bottom: .5rem; font-weight: 700; font-size: 1rem; color: inherit; }
 .pilihan.tegak label { flex: 1 1 8rem; }
 .pilihan.tegak label span { background: var(--muka); height: 100%; }

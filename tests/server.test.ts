@@ -49,6 +49,13 @@ describe('/api/translate', () => {
     expect(f).not.toHaveBeenCalled()
     expect((await POST(ask(good, { 'x-app-pin': '482913' }))).status).toBe(200)
   })
+  it('istilah pengguna ikut dikirim, yang rusak dibuang', async () => {
+    await POST(ask({ ...good, istilah: [['Bu Lin', '林姐'], ['x'], ['a', 'b'.repeat(99)], 'aneh'] }))
+    const isi = JSON.stringify(JSON.parse(f.mock.calls[0]![1].body).messages)
+    expect(isi).toContain('Bu Lin = 林姐')
+    expect(isi).not.toContain('bbbbb')
+    expect((await POST(ask({ ...good, istilah: 'bukan daftar' }))).status).toBe(200)
+  })
   it('pindah model saat satu ditolak, dan mengulang tanpa skema saat 400', async () => {
     f.mockResolvedValueOnce(new Response('{}', { status: 403 })).mockResolvedValueOnce(new Response('{}', { status: 400 }))
     expect((await POST(ask(good))).status).toBe(200)

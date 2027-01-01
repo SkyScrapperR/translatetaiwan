@@ -80,6 +80,8 @@ interface Recognition extends EventTarget {
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
+  onspeechstart: (() => void) | null
+  onspeechend: (() => void) | null
 }
 type RecognitionCtor = new () => Recognition
 
@@ -106,24 +108,48 @@ export interface Dengar {
   interim(t: string): void
   done(t: string): void
   error(msg: string): void
+  /** Pemberitahuan selagi masih mendengarkan, misalnya pindah ke paket suara. */
+  kabar?(msg: string): void
 }
 
+// Setelah pengenal suara browser macet, beberapa menit berikutnya langsung memakai paket di HP.
+let macetSampai = 0
+export const lupakanMacet = () => (macetSampai = 0)
+const sinyalLemah = () => /2g/.test((globalThis.navigator as Navigator & { connection?: { effectiveType?: string } })?.connection?.effectiveType ?? '')
+
 /**
- * Dengan internet memakai pengenal suara browser. Tanpa internet, atau kalau pengguna mengutamakan HP,
- * memakai paket suara. Sinyal yang putus di tengah dialihkan ke paket suara tanpa perlu mengetuk lagi.
+ * Dengan internet memakai pengenal suara browser. Tanpa internet, saat sinyal lemah, atau kalau pengguna
+ * mengutamakan HP, memakai paket suara. Kalau sinyal putus atau macet di tengah, pindah sendiri ke paket suara.
  */
 export function listen(lang: Lang, on: Dengar): Listening | null {
   stopSpeaking()
   const lokal = suaraSiap()
-  if (lokal && (!navigator.onLine || getState().utamakanHp || !Ctor())) return dengarLokal(lang, on)
+  if (lokal && (!navigator.onLine || getState().utamakanHp || !Ctor() || sinyalLemah() || Date.now() < macetSampai)) return dengarLokal(lang, on)
   if (!Ctor()) {
     on.error('Browser ini belum mendukung input suara. Pasang paket suara di Pengaturan, atau pakai mikrofon di keyboard.')
     return null
   }
+  let batal = false
   let kini: Listening | null = null
-  kini = dengarBrowser(lang, on, lokal ? () => (kini = dengarLokal(lang, on)) : undefined)
-  return kini && { stop: () => kini?.stop(), cancel: () => kini?.cancel() }
+  kini = dengarBrowser(lang, on, lokal ? () => {
+    if (batal) return
+    macetSampai = Date.now() + 3 * 60_000
+    on.interim('')
+    on.kabar?.('Sinyalnya lemah, sekarang didengar di HP. Ulangi kalimatnya.')
+    kini = dengarLokal(lang, on)
+  } : undefined)
+  return kini && {
+    stop: () => kini?.stop(),
+    cancel: () => {
+      batal = true
+      kini?.cancel()
+    },
+  }
 }
+
+/** Batas tunggu sebelum pengenal browser dianggap macet: setelah orang mulai bicara, dan setelah ia selesai. */
+const TUNGGU_KATA = 4000
+const TUNGGU_AKHIR = 5000
 
 function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening | null {
   const r = new (Ctor()!)()
@@ -133,13 +159,43 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
   r.maxAlternatives = 1
   let text = ''
   let over = false
+  let jaga: ReturnType<typeof setTimeout> | undefined
   const finish = (fn: () => void) => {
     if (over) return
     over = true
+    clearTimeout(jaga)
     fn()
   }
+  const macet = () =>
+    finish(() => {
+      if (text) {
+        r.abort()
+        return on.done(text)
+      }
+      if (!pindah) {
+        r.abort()
+        return on.error(PESAN.network!)
+      }
+      // Mikrofon baru bisa dipakai lagi setelah browser melepasnya.
+      let sudah = false
+      const lanjut = () => {
+        if (sudah) return
+        sudah = true
+        pindah()
+      }
+      r.onend = lanjut
+      setTimeout(lanjut, 700)
+      r.abort()
+    })
+  const pasangJaga = (ms: number) => {
+    clearTimeout(jaga)
+    if (!over) jaga = setTimeout(macet, ms)
+  }
+  r.onspeechstart = () => text || pasangJaga(TUNGGU_KATA)
+  r.onspeechend = () => pasangJaga(TUNGGU_AKHIR)
   r.onresult = (e) => {
     text = Array.from(e.results, (x) => x[0]!.transcript).join(lang === 'zh' ? '' : ' ').replace(/ {2,}/g, ' ').trim()
+    pasangJaga(10_000)
     on.interim(text)
   }
   r.onerror = (e) => {
@@ -155,9 +211,13 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
     return null
   }
   return {
-    stop: () => r.stop(),
+    stop: () => {
+      r.stop()
+      pasangJaga(TUNGGU_AKHIR)
+    },
     cancel: () => {
       over = true
+      clearTimeout(jaga)
       r.abort()
     },
   }

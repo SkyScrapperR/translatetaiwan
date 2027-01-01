@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BookOpenText, Camera, Languages, MessagesSquare, Settings as Gear, WalletCards } from 'lucide-react'
 import { Settings } from './components/Settings'
 import { Show, type ShowData } from './components/Show'
+import { ambilKiriman, arahTeks } from './lib/kiriman'
 import type { Translation } from './lib/types'
 import { Translate, type Draft } from './views/Translate'
 import { Talk, type Message } from './views/Talk'
@@ -40,7 +41,20 @@ export function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [show, setShow] = useState<ShowData | null>(null)
   const [settings, setSettings] = useState(false)
+  const [kiriman, setKiriman] = useState<File | null>(null)
   const online = useOnline()
+
+  useEffect(() => {
+    void ambilKiriman().then((k) => {
+      if (k?.foto) {
+        setKiriman(k.foto)
+        location.hash = 'foto'
+      } else if (k) {
+        setDraft((d) => ({ ...d, ...arahTeks(k.teks, d), text: k.teks, result: null, jalan: true }))
+        location.hash = 'terjemah'
+      }
+    })
+  }, [])
 
   useEffect(() => {
     const f = () => setTab(fromHash())
@@ -76,7 +90,7 @@ export function App() {
         <h1 className="sr">{TABS.find(([k]) => k === tab)![1]}</h1>
         {tab === 'terjemah' && <Translate draft={draft} setDraft={setDraft} onShow={setShow} onSettings={() => setSettings(true)} />}
         {tab === 'ngobrol' && <Talk messages={messages} setMessages={setMessages} />}
-        {tab === 'foto' && <Photo onShow={setShow} onSettings={() => setSettings(true)} />}
+        {tab === 'foto' && <Photo kiriman={kiriman} onKiriman={() => setKiriman(null)} onShow={setShow} onSettings={() => setSettings(true)} />}
         {tab === 'frasa' && <Phrases onShow={setShow} onOpen={openTranslation} />}
         {tab === 'saku' && <Pocket onShow={setShow} />}
       </main>

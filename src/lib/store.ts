@@ -30,6 +30,8 @@ export interface State {
   pin: string
   kunciGroq: string
   latihan: Record<string, Ingatan>
+  /** Nama orang, tempat, atau istilah kerja yang diajarkan pengguna: [Indonesia, Mandarin]. */
+  istilah: [id: string, zh: string][]
 }
 
 export const DEFAULTS: State = {
@@ -46,6 +48,7 @@ export const DEFAULTS: State = {
   pin: '',
   kunciGroq: '',
   latihan: {},
+  istilah: [],
 }
 
 const KEY = 'translatetaiwan'

@@ -1,6 +1,7 @@
 import { deviceState, deviceTranslate } from './device'
 import { lokalSiap, siapkan, terjemahLokal, type Tahap } from './lokal'
 import { exactPhrase } from './match'
+import { paketDiperiksa } from './paket'
 import { getState } from './store'
 import type { Engine, Lang, Tone, Translation } from './types'
 
@@ -57,11 +58,14 @@ export async function testAi(): Promise<{ ok: true; hasil: string } | { ok: fals
   }
 }
 
+/** Hanya istilah yang muncul di kalimatnya yang ikut dikirim. */
+const istilahDi = (text: string) => getState().istilah.filter(([id, zh]) => text.toLowerCase().includes(id.toLowerCase()) || text.includes(zh)).slice(0, 10)
+
 async function viaAi(r: Request, batasMs = 20_000): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
   const res = await fetch('/api/translate', {
     method: 'POST',
     headers: aiHeaders(),
-    body: JSON.stringify({ text: r.text, from: r.from, to: r.to, tone: r.tone }),
+    body: JSON.stringify({ text: r.text, from: r.from, to: r.to, tone: r.tone, istilah: istilahDi(r.text) }),
     signal: AbortSignal.any([...(r.signal ? [r.signal] : []), AbortSignal.timeout(batasMs)]),
   })
   if (res.status === 401) throw new TranslateError('pin', 'AI belum aktif. Tempel kunci Groq di Pengaturan.')
@@ -98,6 +102,7 @@ export async function translate(r: Request): Promise<Translation> {
   const hit = exactPhrase(text, r.from)
   if (hit) return done('frasa', { text: hit[r.to], tip: hit.note })
 
+  await paketDiperiksa
   const s = getState()
   const online = navigator.onLine
   let pinError: TranslateError | undefined

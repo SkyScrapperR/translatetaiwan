@@ -270,6 +270,58 @@ await uji('aksesibilitas WCAG 2.1 AA di semua layar, terang dan gelap', async ()
   }
 })
 
+await uji('tempel dan bagikan dari aplikasi lain, arah bahasa ditebak sendiri', async () => {
+  const s = await open({ permissions: ['clipboard-read', 'clipboard-write'] })
+  const pesan = '明天下午兩點會有五十個客人來，你可以早點來幫忙嗎？'
+  await s.p.evaluate(() => navigator.serviceWorker.ready)
+  await s.p.evaluate((t) => navigator.clipboard.writeText(t), pesan)
+  await s.p.getByRole('button', { name: 'Tempel' }).click()
+  await s.p.locator('.hasil').getByText('lima puluh tamu').waitFor()
+  assert.equal(await s.p.getByLabel('Dari bahasa').inputValue(), 'zh')
+
+  const bagikan = (isi) => s.p.evaluate(async (o) => {
+    const d = new FormData()
+    for (const [k, v] of Object.entries(o)) d.set(k, k === 'foto' ? new Blob([new Uint8Array(v)], { type: 'image/png' }) : v)
+    return (await fetch('/bagikan', { method: 'POST', body: d })).status
+  }, isi)
+  await s.p.reload()
+  await s.p.waitForFunction(() => navigator.serviceWorker.controller)
+  assert.equal(await bagikan({ teks: pesan + ' https://line.me/x' }), 200)
+  await s.p.goto(URL_ + '?kiriman=1#terjemah')
+  await s.p.locator('.hasil').waitFor()
+  assert.equal(await s.p.locator('textarea').inputValue(), pesan)
+  assert.ok(!s.p.url().includes('kiriman'))
+  await bagikan({ foto: [...readFileSync('public/icon-512.png')] })
+  await s.p.goto(URL_ + '?kiriman=1#foto')
+  await s.p.locator('.bacafoto').waitFor()
+  await s.p.goto(URL_ + '?kiriman=1#terjemah')
+  await s.p.waitForTimeout(300)
+  assert.equal(await s.p.locator('textarea').inputValue(), '')
+  await s.ctx.close()
+})
+
+await uji('istilah sendiri: ditambah, ditolak kalau kolomnya salah, dihapus', async () => {
+  const s = await open()
+  await s.p.getByRole('button', { name: 'Pengaturan' }).click()
+  const isi = async (a, b) => {
+    await s.p.getByLabel('Indonesia', { exact: true }).fill(a)
+    await s.p.getByLabel('Mandarin', { exact: true }).fill(b)
+    await s.p.getByRole('button', { name: 'Tambah istilah' }).click()
+  }
+  await isi('Bu Lin', 'Lin jie')
+  await s.p.getByText('perlu berisi huruf Mandarin').waitFor()
+  await isi('Bu Lin', '林姐')
+  await isi('bu lin', '林經理')
+  await s.p.locator('.istilah li').getByText('林經理').waitFor()
+  assert.equal(await s.p.locator('.istilah li').count(), 1)
+  await s.p.evaluate(axe)
+  const r = await s.p.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }))
+  assert.deepEqual(r.violations.map((v) => v.id + ' ' + v.nodes[0].target), [])
+  await s.p.getByRole('button', { name: 'Hapus istilah bu lin' }).click()
+  assert.equal(await s.p.locator('.istilah li').count(), 0)
+  await s.ctx.close()
+})
+
 await uji('memasang AI dengan menempel kunci di aplikasi', async () => {
   process.env.APP_PIN = 'terkunci-untuk-umum'
   const s = await open()
