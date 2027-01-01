@@ -224,7 +224,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
         {error && (
           <div className="pesan salah" role="alert">
             <span>{error.msg}</span>
-            {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Buka pengaturan</button>}
+            {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
           </div>
         )}
         {result && <Result t={result} onShow={onShow} onReply={reply} onSettings={onSettings} />}

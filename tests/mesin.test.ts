@@ -55,10 +55,24 @@ describe('urutan mesin', () => {
     const { translate } = await load()
     await expect(translate(req)).rejects.toMatchObject({ kode: 'pin' })
   })
-  it('PIN belum diisi: cadangan tetap jalan, tapi pengguna diberi tahu', async () => {
+  it('belum ada kunci: cadangan tetap jalan, tapi pengguna diberi tahu', async () => {
     fetchMock.mockImplementation(async (u: string) => (u.startsWith('/api') ? json({}, 401) : json({ responseStatus: 200, responseData: { translatedText: '隨便' } })))
     const { translate } = await load()
-    expect(await translate(req)).toMatchObject({ engine: 'mymemory', perluPin: true })
+    expect(await translate(req)).toMatchObject({ engine: 'mymemory', perluKunci: true })
+  })
+  it('membersihkan kunci yang ditempel dan mengenali kunci yang salah', async () => {
+    const { checkKey } = await load()
+    const key = 'gsk_' + 'b'.repeat(48)
+    for (const raw of [key, `  ${key}\n`, `GROQ_API_KEY=${key}`, `GROQ_API_KEY = "${key}"`, `'${key}'`]) expect(checkKey(raw)).toEqual({ key })
+    expect(checkKey('xai-abc')).toMatchObject({ salah: expect.stringContaining('xAI') })
+    expect(checkKey('gsk_abc def')).toHaveProperty('salah')
+  })
+  it('kunci tersimpan ikut dikirim ke server sendiri saja', async () => {
+    fetchMock.mockImplementation(async (u: string) => (u.startsWith('/api') ? json({}, 502) : json({ responseStatus: 200, responseData: { translatedText: '隨便' } })))
+    const { translate, setState } = await load()
+    setState({ kunciGroq: 'gsk_rahasia' })
+    await translate(req)
+    for (const [u, init] of fetchMock.mock.calls) expect(JSON.stringify(init ?? {}).includes('gsk_rahasia')).toBe(u === '/api/translate')
   })
   it('tanpa internet: memakai hasil lama, lalu pesan jelas', async () => {
     nav.onLine = false

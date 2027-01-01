@@ -12,8 +12,8 @@ export interface Translation {
   /** Terjemahan balik supaya pengguna bisa mengecek maksudnya sebelum ditunjukkan. */
   back?: string
   tip?: string
-  /** AI dilewati karena PIN belum diisi atau salah. */
-  perluPin?: boolean
+  /** AI dilewati karena belum ada kunci atau PIN yang diterima. */
+  perluKunci?: boolean
 }
 
 export const LANGS: Record<Lang, { nama: string; asli: string; html: string; suara: string; device: string }> = {

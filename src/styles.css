@@ -152,6 +152,7 @@ select option { color: #14302c; background: #fff; }
 .pesan svg { margin-top: .1em; }
 .salah { background: var(--merah-muda); color: var(--merah); }
 .awas { background: var(--awas); }
+.beres { background: light-dark(#dcefe2, #1d4030); }
 .balikan { font-size: 1.0625rem; text-wrap: pretty; }
 .balikan strong { display: block; font-size: .875rem; font-weight: 600; color: var(--tinta-2); }
 .tip { padding-left: .8rem; border-left: 4px solid var(--emas); text-wrap: pretty; }
@@ -259,7 +260,10 @@ dialog::backdrop { background: rgb(8 18 28 / .6); }
 .dialog header h2 { font-size: 1.25rem; font-weight: 800; }
 .dialog form { display: grid; gap: .9rem; }
 .pengaturan section { display: grid; gap: .6rem; justify-items: start; padding-top: 1rem; border-top: 1px solid var(--batas); }
-.pengaturan section > .isian { width: 100%; }
+.pengaturan section > .isian, .pengaturan section > form, .pengaturan section > .pesan, .pengaturan details { width: 100%; }
+.pengaturan .ai { border-top: 0; padding-top: 0; }
+.pengaturan .ai .tombol > p { flex: 1 1 10rem; font-weight: 600; }
+.pengaturan summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9375rem; color: var(--tinta-2); text-decoration: underline; text-underline-offset: .2em; }
 .pilihan.tegak legend { float: none; width: 100%; padding-bottom: .5rem; font-weight: 700; font-size: 1rem; color: inherit; }
 .pilihan.tegak label { flex: 1 1 8rem; }
 .pilihan.tegak label span { background: var(--muka); height: 100%; }

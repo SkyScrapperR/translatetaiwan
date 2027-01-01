@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { chromium } from 'playwright-core'
 import { mockAi } from './mock-ai.mjs'
 
-Object.assign(process.env, { AI_GATEWAY_API_KEY: 'uji', AI_GATEWAY_BASE_URL: 'http://127.0.0.1:4411', PORT: '4410' })
+Object.assign(process.env, { AI_GATEWAY_API_KEY: 'uji', AI_GATEWAY_BASE_URL: 'http://127.0.0.1:4411', GROQ_BASE_URL: 'http://127.0.0.1:4411', PORT: '4410' })
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const ai = await mockAi(4411)
 const { server } = await import('../scripts/serve.mjs')
@@ -239,6 +239,36 @@ await uji('aksesibilitas WCAG 2.1 AA di semua layar, terang dan gelap', async ()
     await check('pengaturan')
     await s.ctx.close()
   }
+})
+
+await uji('memasang AI dengan menempel kunci di aplikasi', async () => {
+  process.env.APP_PIN = 'terkunci-untuk-umum'
+  const s = await open()
+  await s.ctx.route(/mymemory/, (r) => r.fulfill({ json: { responseStatus: 200, responseData: { translatedText: '還有飯嗎' } }, headers: { 'access-control-allow-origin': '*' } }))
+  await s.p.fill('textarea', 'Nasinya masih ada? Saya mau dua porsi')
+  await s.p.keyboard.press('Enter')
+  await s.p.getByRole('button', { name: 'Pasang AI' }).click()
+  const paste = (t) => s.p.getByLabel('Kunci Groq').evaluate((el, text) => {
+    const d = new DataTransfer()
+    d.setData('text', text)
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }))
+  }, t)
+  await paste('xai-123')
+  await s.p.getByText('kunci Grok milik xAI').waitFor()
+  await paste('gsk_salah' + 'x'.repeat(40))
+  await s.p.getByText('Kuncinya ditolak Groq').waitFor()
+  await paste(' gsk_' + 'y'.repeat(48) + '\n')
+  await s.p.getByText('AI menyala').waitFor()
+  await s.p.screenshot({ path: 'e2e/shots/kunci.png' })
+  await s.p.getByRole('button', { name: 'Tutup' }).click()
+  await s.p.getByRole('button', { name: 'Terjemahkan' }).click()
+  await s.p.getByText('Diterjemahkan AI').waitFor()
+  await s.p.reload()
+  await tab(s.p, 'Foto')
+  await s.p.locator('input[type=file]').nth(1).setInputFiles('public/icon-512.png')
+  await s.p.waitForSelector('.bacafoto')
+  await s.ctx.close()
+  delete process.env.APP_PIN
 })
 
 await uji('tidak ada galat di konsol', async () => assert.deepEqual(problems, []))

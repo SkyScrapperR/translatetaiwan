@@ -103,7 +103,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
     try {
       const t = await translate({ text, from, to, tone: 'umum' })
       addHistory(t)
-      if (t.perluPin) setErr({ who: 'saya', msg: 'Isi PIN di Pengaturan supaya terjemahannya memakai AI.' })
+      if (t.perluKunci) setErr({ who: 'saya', msg: 'Memakai mesin cadangan. Tempel kunci Groq di Pengaturan supaya memakai AI.' })
       setMessages((m) => m.map((x) => (x.id === id ? { ...x, t } : x)))
       if (suaraOtomatis) speak(t.text, to).catch((e) => setErr({ who: 'saya', msg: e.message }))
     } catch (e) {

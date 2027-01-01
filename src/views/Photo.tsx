@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ImageUp, Minus, Plus, TriangleAlert } from 'lucide-react'
 import type { ShowData } from '../components/Show'
 import { useReader } from '../components/Sign'
+import { TranslateError } from '../lib/engine'
 import { readPhoto, shrink, type PhotoItem, type PhotoResult } from '../lib/photo'
 import { setState, useStore, type Pantangan } from '../lib/store'
 
@@ -51,12 +52,13 @@ export function orderText(picked: { zh: string; n: number }[], takeaway: boolean
   ].join('\n')
 }
 
-export function Photo({ onShow }: { onShow(d: ShowData): void }) {
+export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSettings(): void }) {
   const { pantangan } = useStore()
   const reader = useReader()
   const [image, setImage] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [butuhKunci, setButuhKunci] = useState(false)
   const [result, setResult] = useState<PhotoResult | null>(null)
   const [qty, setQty] = useState<Record<number, number>>({})
   const [bawa, setBawa] = useState(false)
@@ -71,13 +73,16 @@ export function Photo({ onShow }: { onShow(d: ShowData): void }) {
     abort.current?.abort()
     const c = (abort.current = new AbortController())
     setBusy(true)
+    setButuhKunci(false)
     setError('')
     setResult(null)
     setQty({})
     try {
       setResult(await readPhoto(src, c.signal))
     } catch (e) {
-      if (!c.signal.aborted) setError(e instanceof Error ? e.message : 'Foto gagal dibaca.')
+      if (c.signal.aborted) return
+      setError(e instanceof Error ? e.message : 'Foto gagal dibaca.')
+      setButuhKunci(e instanceof TranslateError && e.kode === 'pin')
     } finally {
       if (abort.current === c) setBusy(false)
     }
@@ -132,6 +137,7 @@ export function Photo({ onShow }: { onShow(d: ShowData): void }) {
         {error && (
           <div className="pesan salah" role="alert">
             <span>{error}</span>
+            {butuhKunci && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
             {image && <button type="button" className="teks" onClick={() => void run(image)}>Coba lagi</button>}
           </div>
         )}

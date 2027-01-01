@@ -23,8 +23,28 @@ let aiOffUntil = 0
 export const aiRejected = () => Date.now() < aiOffUntil
 
 export function aiHeaders(): Record<string, string> {
-  const pin = getState().pin
-  return { 'content-type': 'application/json', ...(pin ? { 'x-app-pin': pin } : {}) }
+  const { pin, kunciGroq } = getState()
+  return { 'content-type': 'application/json', ...(pin ? { 'x-app-pin': pin } : {}), ...(kunciGroq ? { 'x-groq-key': kunciGroq } : {}) }
+}
+
+/** Membersihkan hasil tempel, lalu menjelaskan kalau yang ditempel bukan kunci Groq. */
+export function checkKey(raw: string): { key: string } | { salah: string } {
+  const key = raw.trim().replace(/^(GROQ_API_KEY\s*=\s*)?["']?/, '').replace(/["']$/, '').trim()
+  if (key.startsWith('xai-')) return { salah: 'Itu kunci Grok milik xAI. Yang dibutuhkan kunci Groq, awalannya gsk_.' }
+  if (!/^gsk_[A-Za-z0-9_-]{16,200}$/.test(key)) return { salah: 'Ini belum seperti kunci Groq. Awalannya gsk_ dan disalin utuh tanpa spasi.' }
+  return { key }
+}
+
+/** Mencoba kunci yang tersimpan dengan satu kalimat pendek. */
+export async function testAi(): Promise<{ ok: true; hasil: string } | { ok: false; pesan: string }> {
+  aiOffUntil = 0
+  try {
+    const t = await viaAi({ text: 'Kuncinya sudah terpasang, terima kasih banyak ya', from: 'id', to: 'zh', tone: 'umum' })
+    return { ok: true, hasil: t.text }
+  } catch (e) {
+    if (e instanceof TranslateError || aiRejected()) return { ok: false, pesan: 'Kuncinya ditolak Groq. Mungkin sudah dihapus atau tersalin sebagian. Buat yang baru lalu tempel lagi.' }
+    return { ok: false, pesan: 'Kunci tersimpan, tapi Groq belum menjawab. Cek internet, atau tunggu satu menit lalu coba terjemahkan.' }
+  }
 }
 
 async function viaAi(r: Request): Promise<Omit<Translation, 'source' | 'from' | 'to' | 'engine'>> {
@@ -34,7 +54,7 @@ async function viaAi(r: Request): Promise<Omit<Translation, 'source' | 'from' | 
     body: JSON.stringify({ text: r.text, from: r.from, to: r.to, tone: r.tone }),
     signal: AbortSignal.any([...(r.signal ? [r.signal] : []), AbortSignal.timeout(20_000)]),
   })
-  if (res.status === 401) throw new TranslateError('pin', 'Mesin AI dikunci. Masukkan PIN di Pengaturan.')
+  if (res.status === 401) throw new TranslateError('pin', 'AI belum aktif. Tempel kunci Groq di Pengaturan.')
   if (!res.ok) {
     if (res.status === 503 || res.status === 404) aiOffUntil = Date.now() + 5 * 60_000
     throw new Error('ai ' + res.status)
@@ -71,14 +91,20 @@ export async function translate(r: Request): Promise<Translation> {
   const s = getState()
   const online = navigator.onLine
   let pinError: TranslateError | undefined
+  let tanpaAi = false
 
   const ai = async () => {
-    if (!online || aiRejected()) return
+    if (!online) return
+    if (aiRejected()) {
+      tanpaAi = true
+      return
+    }
     try {
       return done('ai', await viaAi({ ...r, text }))
     } catch (e) {
       if (r.signal?.aborted) throw e
       if (e instanceof TranslateError) pinError = e
+      tanpaAi = !!pinError || aiRejected()
     }
   }
   const hp = async () => {
@@ -108,7 +134,7 @@ export async function translate(r: Request): Promise<Translation> {
   for (const step of s.utamakanHp ? [hp, ai, mm] : [ai, hp, mm]) {
     const out = await step()
     if (r.signal?.aborted) throw new DOMException('dibatalkan', 'AbortError')
-    if (out) return pinError ? { ...out, perluPin: true } : out
+    if (out) return tanpaAi ? { ...out, perluKunci: true } : out
   }
   const old = past()
   if (old) return old

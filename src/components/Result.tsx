@@ -59,10 +59,10 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
           <TriangleAlert /> <span>Angka {missing.map(rupa).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
         </p>
       )}
-      {t.perluPin && (
+      {t.perluKunci && (
         <p className="pesan awas">
-          <span>Ini dari mesin cadangan. Isi PIN sekali supaya memakai AI yang lebih bagus.</span>
-          {onSettings && <button type="button" className="teks" onClick={onSettings}>Isi PIN</button>}
+          <span>{s.kunciGroq ? 'Ini dari mesin cadangan, karena kunci Groq-mu ditolak.' : 'Ini dari mesin cadangan. Tempel kunci Groq gratis sekali saja supaya memakai AI.'}</span>
+          {onSettings && <button type="button" className="teks" onClick={onSettings}>{s.kunciGroq ? 'Periksa kunci' : 'Pasang AI'}</button>}
         </p>
       )}
       {t.back && (

@@ -81,6 +81,19 @@ describe('/api/translate', () => {
     expect(sent.map((b) => [b.model, b.reasoning_effort])).toEqual([['qwen/qwen3.8-27b', 'none'], ['openai/gpt-oss-120b', 'low']])
     expect(sent[0].max_tokens).toBeLessThan(600)
   })
+  it('kunci milik pengguna: tanpa PIN, hanya ke Groq, jatah server tidak tersentuh', async () => {
+    process.env.APP_PIN = '482913'
+    const key = 'gsk_' + 'a'.repeat(40)
+    expect((await POST(ask(good, { 'x-groq-key': key }))).status).toBe(200)
+    expect(f.mock.calls[0]![1].headers.authorization).toBe('Bearer ' + key)
+    f.mockClear()
+    f.mockImplementation(async () => new Response('{}', { status: 401 }))
+    expect((await POST(ask(good, { 'x-groq-key': key }))).status).toBe(503)
+    expect(f.mock.calls.every(([u]) => u.includes('api.groq.com'))).toBe(true)
+    f.mockClear()
+    expect((await POST(ask(good, { 'x-groq-key': 'gsk_pendek' }))).status).toBe(401)
+    expect(f).not.toHaveBeenCalled()
+  })
   it('petunjuk menyebut aksara Tradisional dan sapaan tamu', () => {
     expect(systemPrompt('id', 'zh', 'tamu')).toMatch(/Traditional[\s\S]*您/)
   })

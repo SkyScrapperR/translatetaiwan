@@ -1,24 +1,42 @@
+import { timingSafeEqual } from 'node:crypto'
+
 /**
  * Pemanggil model AI lewat format OpenAI Chat Completions.
- * Di Vercel tidak perlu kunci sama sekali: token OIDC proyek dikirim di header
- * x-vercel-oidc-token dan diterima oleh AI Gateway.
+ * Kunci bisa datang dari pengguna (ditempel di aplikasi, tersimpan di HP-nya saja)
+ * atau dari variabel server. Kunci pengguna tidak pernah disimpan atau dicatat di sini.
  */
 const list = (s, fallback) => (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : fallback)
 
+const groq = (key, env) => ({
+  url: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+  key,
+  // Jatah gratis dihitung per model, jadi model berikutnya menjadi cadangan saat yang pertama habis.
+  models: list(env.GROQ_MODELS, ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']),
+  vision: (m) => !m.startsWith('openai/'),
+  extra: (m) => ({ reasoning_effort: m.startsWith('openai/') ? 'low' : 'none' }),
+  // Batas gratisnya 8.000 token per menit, termasuk ruang jawaban yang dipesan.
+  maxTokens: 4800,
+})
+
+export function userKey(request) {
+  const k = request.headers.get('x-groq-key') ?? ''
+  return /^gsk_[A-Za-z0-9_-]{16,200}$/.test(k) ? k : null
+}
+
+/** Benar kalau pemanggil boleh memakai jatah AI milik server. */
+export function pinOk(request, env = process.env) {
+  if (!env.APP_PIN) return true
+  const x = Buffer.from(request.headers.get('x-app-pin') ?? '')
+  const y = Buffer.from(env.APP_PIN)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
 export function providers(request, env = process.env) {
   const out = []
-  if (env.GROQ_API_KEY) {
-    out.push({
-      url: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
-      key: env.GROQ_API_KEY,
-      // Jatah gratis dihitung per model, jadi model berikutnya menjadi cadangan saat yang pertama habis.
-      models: list(env.GROQ_MODELS, ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']),
-      vision: (m) => !m.startsWith('openai/'),
-      extra: (m) => ({ reasoning_effort: m.startsWith('openai/') ? 'low' : 'none' }),
-      // Batas gratisnya 8.000 token per menit, termasuk ruang jawaban yang dipesan.
-      maxTokens: 4800,
-    })
-  }
+  const own = userKey(request)
+  if (own) out.push(groq(own, env))
+  if (!pinOk(request, env)) return out
+  if (env.GROQ_API_KEY) out.push(groq(env.GROQ_API_KEY, env))
   if (env.GEMINI_API_KEY) {
     out.push({
       url: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai',

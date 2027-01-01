@@ -27,21 +27,25 @@ Dicoba berurutan sampai ada yang menjawab:
 
 Tanpa sinyal, aplikasi tetap terbuka. Frasa, simpanan, riwayat, kartu, dan nomor darurat bisa dipakai. Foto dan kalimat baru butuh internet, kecuali penerjemah bawaan HP sudah diunduh.
 
-## Memasang di Vercel
-
-Impor repo ini lewat **Add New Project**. Tidak ada yang wajib diisi. Disarankan mengisi `APP_PIN` di **Settings, Environment Variables**, lalu memasukkan PIN yang sama di Pengaturan aplikasi. Tanpa PIN, siapa pun yang tahu alamatnya bisa menghabiskan jatah AI.
-
 ## Menyalakan AI
 
-Pilih salah satu, simpan di **Settings, Environment Variables**, lalu deploy ulang supaya berlaku. Kalau diisi lebih dari satu, semuanya dicoba berurutan.
+Cara termudah: buat kunci gratis di [console.groq.com/keys](https://console.groq.com/keys), buka **Pengaturan** di aplikasi, lalu tempel. Kunci langsung dicoba dan hanya disimpan di HP itu. Paket gratisnya [100 permintaan per hari per model](https://console.groq.com/docs/rate-limits); teks memakai tiga model bergantian, foto memakai satu.
 
-| Variabel | Dari mana | Catatan |
-|---|---|---|
-| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) | Paling mudah untuk yang tidak punya kartu. Paket gratisnya [100 permintaan per hari per model](https://console.groq.com/docs/rate-limits). Teks memakai tiga model bergantian, foto memakai satu. |
-| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Ada paket gratis, tetapi sebagian akun diminta mendaftarkan kartu. Google memakai data paket gratis untuk memperbaiki produknya. |
-| tidak perlu kunci | Vercel AI Gateway | Jalan otomatis setelah akun Vercel punya [kartu kredit terdaftar](https://vercel.com/docs/ai-gateway/pricing). |
+Tanpa AI, kalimat bebas memakai mesin cadangan dan fitur Foto tidak jalan.
 
-Kalau ditolak, alasannya tertulis di log fungsi Vercel. Selama AI mati, kalimat bebas memakai mesin cadangan dan fitur Foto tidak jalan.
+## Memasang di Vercel
+
+Impor repo ini lewat **Add New Project**. Tidak ada yang wajib diisi.
+
+Kalau mau satu kunci untuk semua pengguna, simpan di **Settings, Environment Variables** lalu deploy ulang. Semua yang terisi dicoba berurutan.
+
+| Variabel | Kegunaan |
+|---|---|
+| `APP_PIN` | Mengunci jatah AI milik server. Isi ini kalau memakai salah satu kunci di bawah, karena alamat aplikasinya terbuka untuk umum. Pengguna yang membawa kunci sendiri tidak perlu PIN. |
+| `GROQ_API_KEY` | Kunci Groq. |
+| `GEMINI_API_KEY` | Kunci [Google AI Studio](https://aistudio.google.com/apikey). Google memakai data paket gratis untuk memperbaiki produknya. |
+
+Vercel AI Gateway juga jalan tanpa kunci, setelah akun Vercel punya [kartu kredit terdaftar](https://vercel.com/docs/ai-gateway/pricing). Alasan penolakan penyedia tertulis di log fungsi Vercel.
 
 Mikrofon dan kamera hanya jalan di alamat `https` atau `localhost`.
 
@@ -61,7 +65,7 @@ Variabel yang tersedia ada di `.env.example`.
 ## Privasi
 
 - Riwayat, simpanan, dan kartu hanya ada di browser kamu.
-- Teks dan foto dikirim ke penyedia model AI yang kamu pasang saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
+- Teks dan foto dikirim ke penyedia model AI yang kamu pasang saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya, dan kunci Groq-mu hanya diteruskan.
 - Input suara memakai layanan browser, yang bisa mengirim rekaman ke Google atau Apple.
 - Tutupi nomor paspor, rekening, atau ARC sebelum memotret dokumen.
 

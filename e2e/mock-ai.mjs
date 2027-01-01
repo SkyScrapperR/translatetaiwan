@@ -2,6 +2,7 @@
 import { createServer } from 'node:http'
 
 export const KAMUS = {
+  'kuncinya sudah terpasang, terima kasih banyak ya': ['金鑰已經設定好了，謝謝你！', 'Kuncinya sudah dipasang, terima kasih!', ''],
   'nasinya masih ada? saya mau dua porsi': ['請問還有飯嗎？我想要兩份。', 'Apakah masih ada nasi? Saya ingin dua porsi.', '份 adalah kata hitung untuk porsi makanan.'],
   'gaji saya 28.500 kenapa cuma masuk 25.000?': ['我的薪水是28,500元，為什麼只收到25,000元？', 'Gaji saya 28.500 yuan, kenapa hanya menerima 25.000 yuan?', ''],
   'besok shuttle jam 8.50 ya': ['明天的接駁車是八點出發喔。', 'Mobil jemputan besok berangkat jam delapan ya.', ''],
@@ -25,6 +26,7 @@ export function mockAi(port, log = []) {
     for await (const c of req) raw += c
     const b = JSON.parse(raw)
     log.push(b)
+    if (req.headers.authorization?.includes('salah')) return res.writeHead(401).end('{}')
     const user = b.messages[1].content
     let out
     if (Array.isArray(user)) out = MENU

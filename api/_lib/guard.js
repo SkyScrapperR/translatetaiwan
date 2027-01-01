@@ -1,5 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
-import { DENIED, providers } from './ai.js'
+import { DENIED, pinOk, providers, userKey } from './ai.js'
 
 const hits = new Map()
 
@@ -16,12 +15,6 @@ export function limited(key, max, windowMs, now = Date.now()) {
   return false
 }
 
-function samePin(a, b) {
-  const x = Buffer.from(a)
-  const y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
-}
-
 /** Mengembalikan Response penolakan, atau null kalau permintaan boleh lanjut. */
 export function guard(request, { max, bucket, env = process.env }) {
   const origin = request.headers.get('origin')
@@ -36,7 +29,8 @@ export function guard(request, { max, bucket, env = process.env }) {
   const ip = (request.headers.get('x-real-ip') ?? request.headers.get('x-forwarded-for') ?? 'lokal').split(',')[0].trim()
   // Dihitung sebelum PIN supaya PIN tidak bisa ditebak beruntun.
   if (limited(`${bucket}:${ip}`, max, 60_000)) return json({ error: 'batas' }, 429)
-  if (env.APP_PIN && !samePin(request.headers.get('x-app-pin') ?? '', env.APP_PIN)) return json({ error: 'pin' }, 401)
+  // Yang membawa kunci sendiri tidak memakai jatah server, jadi tidak perlu PIN.
+  if (!userKey(request) && !pinOk(request, env)) return json({ error: 'pin' }, 401)
   if (!providers(request, env).length) return json({ error: 'ai-belum-aktif' }, 503)
   return null
 }

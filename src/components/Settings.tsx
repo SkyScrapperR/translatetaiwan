@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deviceState, deviceSupported, prepareDevice } from '../lib/device'
 import { canListen, hasVoice, speak } from '../lib/speech'
-import { aiRejected } from '../lib/engine'
+import { checkKey, testAi } from '../lib/engine'
 import { DEFAULTS, setState, useStore } from '../lib/store'
 import type { Lang, ReadingMode } from '../lib/types'
 import { Dialog } from './Dialog'
@@ -47,16 +47,72 @@ function Offline() {
   )
 }
 
+/** Satu-satunya langkah untuk menyalakan AI: tempel kunci, sisanya dicek otomatis. */
+function Ai() {
+  const { kunciGroq, pin } = useStore()
+  const [text, setText] = useState('')
+  const [ganti, setGanti] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
+
+  async function save(raw: string) {
+    const c = checkKey(raw)
+    if ('salah' in c) return setMsg({ ok: false, t: c.salah })
+    setState({ kunciGroq: c.key })
+    setText('')
+    setBusy(true)
+    setMsg(null)
+    const r = await testAi()
+    setBusy(false)
+    setGanti(!r.ok)
+    setMsg(r.ok ? { ok: true, t: `AI menyala. Contoh: ${r.hasil}` } : { ok: false, t: r.pesan })
+  }
+
+  return (
+    <section className="ai">
+      <h3>Terjemahan AI</h3>
+      {kunciGroq && !ganti ? (
+        <div className="tombol">
+          <p>{busy ? 'Mencoba kunci…' : 'Memakai kunci Groq-mu.'}</p>
+          <button type="button" className="teks" onClick={() => { setGanti(true); setMsg(null) }}>Ganti</button>
+          <button type="button" className="teks" onClick={() => { setState({ kunciGroq: '' }); setMsg(null) }}>Hapus</button>
+        </div>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); void save(text) }}>
+          <p>Salin kunci gratis dari <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">console.groq.com/keys</a>, tempel di sini, selesai.</p>
+          <label className="isian">Kunci Groq
+            <input
+              type="password"
+              autoComplete="off"
+              value={text}
+              placeholder="gsk_…"
+              onChange={(e) => { setText(e.target.value); setMsg(null) }}
+              onPaste={(e) => { e.preventDefault(); void save(e.clipboardData.getData('text')) }}
+            />
+          </label>
+          <button type="submit" className="utama" disabled={busy || !text.trim()}>{busy ? 'Mencoba…' : 'Pasang'}</button>
+        </form>
+      )}
+      {msg && <p className={'pesan ' + (msg.ok ? 'beres' : 'salah')} role={msg.ok ? 'status' : 'alert'}>{msg.t}</p>}
+      <p className="halus">Kunci hanya disimpan di HP ini. Saat menerjemahkan, kunci diteruskan lewat server aplikasi ke Groq dan tidak dicatat.</p>
+      <details>
+        <summary>Punya PIN server?</summary>
+        <label className="isian">PIN mesin AI
+          <input type="password" autoComplete="off" value={pin} onChange={(e) => setState({ pin: e.target.value })} />
+        </label>
+      </details>
+    </section>
+  )
+}
+
 export function Settings({ onClose }: { onClose(): void }) {
   const s = useStore()
-  const [ai, setAi] = useState<{ ai: boolean; pin: boolean } | null | 'gagal'>(null)
   const [msg, setMsg] = useState('')
   const [yakin, setYakin] = useState(false)
-  useEffect(() => {
-    fetch('/api/status').then((r) => (r.ok ? r.json() : Promise.reject())).then(setAi).catch(() => setAi('gagal'))
-  }, [])
   return (
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
+      <Ai />
+
       <fieldset className="pilihan tegak">
         <legend>Cara baca Mandarin</legend>
         {MODES.map(([k, nama, contoh]) => (
@@ -81,15 +137,7 @@ export function Settings({ onClose }: { onClose(): void }) {
       </section>
 
       <section>
-        <h3>Mesin terjemahan</h3>
-        <p className="halus">
-          {ai === null ? 'Memeriksa AI…' : ai === 'gagal' ? 'AI tidak bisa dihubungi sekarang.' : ai.ai ? (aiRejected() ? 'AI terpasang, tapi sedang ditolak penyedianya. Lihat README bagian Menyalakan AI.' : 'AI terpasang di server.') : 'AI belum aktif di server. Lihat README untuk menyalakannya.'}
-        </p>
-        {((typeof ai === 'object' && ai?.pin) || s.pin) && (
-          <label className="isian">PIN mesin AI
-            <input type="password" inputMode="numeric" autoComplete="off" value={s.pin} onChange={(e) => setState({ pin: e.target.value })} />
-          </label>
-        )}
+        <h3>Mesin cadangan</h3>
         <label className="sakelar"><input type="checkbox" checked={s.utamakanHp} onChange={(e) => setState({ utamakanHp: e.target.checked })} /><span>Utamakan penerjemah di HP, lebih privat tapi kurang luwes</span></label>
         <label className="sakelar"><input type="checkbox" checked={s.pakaiMyMemory} onChange={(e) => setState({ pakaiMyMemory: e.target.checked })} /><span>Boleh pakai MyMemory kalau mesin lain gagal. Teks dikirim ke layanan luar.</span></label>
       </section>
@@ -98,10 +146,10 @@ export function Settings({ onClose }: { onClose(): void }) {
 
       <section>
         <h3>Data di HP ini</h3>
-        <p className="halus">{s.riwayat.length} riwayat dan {s.simpanan.length} simpanan. Semuanya hanya ada di HP ini.</p>
+        <p className="halus">{s.riwayat.length} riwayat dan {s.simpanan.length} simpanan. Semuanya hanya ada di HP ini, termasuk kunci AI.</p>
         {yakin ? (
           <div className="tombol">
-            <button type="button" className="bahaya" onClick={() => { setState({ ...DEFAULTS, pin: s.pin, kurs: s.kurs }); setYakin(false) }}>Ya, hapus semuanya</button>
+            <button type="button" className="bahaya" onClick={() => { setState({ ...DEFAULTS, kurs: s.kurs }); setYakin(false) }}>Ya, hapus semuanya</button>
             <button type="button" className="kedua" onClick={() => setYakin(false)}>Jangan</button>
           </div>
         ) : (
