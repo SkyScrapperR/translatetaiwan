@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Ingatan } from './latihan'
 import type { ReadingMode, Translation } from './types'
 
 export type Pantangan = 'babi' | 'sapi' | 'seafood' | 'kacang' | 'susu' | 'telur' | 'alkohol' | 'semua daging'
@@ -28,6 +29,7 @@ export interface State {
   kurs: { rate: number; at: number } | null
   pin: string
   kunciGroq: string
+  latihan: Record<string, Ingatan>
 }
 
 export const DEFAULTS: State = {
@@ -43,6 +45,7 @@ export const DEFAULTS: State = {
   kurs: null,
   pin: '',
   kunciGroq: '',
+  latihan: {},
 }
 
 const KEY = 'translatetaiwan'

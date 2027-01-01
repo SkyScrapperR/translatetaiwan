@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Ear, Search, Star } from 'lucide-react'
+import { Ear, GraduationCap, Search, Star } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
+import { Latihan } from '../components/Latihan'
 import { Result } from '../components/Result'
 import type { ShowData } from '../components/Show'
 import { useReader } from '../components/Sign'
 import { CATEGORIES, PHRASES, type Phrase } from '../data/phrases'
+import { ringkasLatihan } from '../lib/latihan'
 import { searchPhrases } from '../lib/match'
 import { useStore } from '../lib/store'
 import { LANGS, type Lang, type Translation } from '../lib/types'
@@ -12,7 +14,10 @@ import { LANGS, type Lang, type Translation } from '../lib/types'
 const asTranslation = (p: Phrase, from: Lang): Translation => ({ source: p[from], text: p.zh, from, to: 'zh', engine: 'frasa', tip: p.note })
 
 export function Phrases({ onShow, onOpen }: { onShow(d: ShowData): void; onOpen(t: Translation): void }) {
-  const { simpanan, baca } = useStore()
+  const store = useStore()
+  const { simpanan, baca } = store
+  const [latih, setLatih] = useState(false)
+  const maju = ringkasLatihan(store)
   const reader = useReader()
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('sapa')
@@ -39,6 +44,13 @@ export function Phrases({ onShow, onOpen }: { onShow(d: ShowData): void; onOpen(
           <option value="en">English</option>
         </select>
       </div>
+      {!q.trim() && (
+        <button type="button" className="ajak" onClick={() => setLatih(true)}>
+          <GraduationCap aria-hidden="true" />
+          <span><strong>Latihan 10 kalimat</strong><small>{maju.mulai ? `${maju.hafal} sudah hafal${maju.ulang ? `, ${maju.ulang} waktunya diulang` : ''}` : 'Sekitar 5 menit, mulai dari yang dipakai kerja'}</small></span>
+        </button>
+      )}
+      {latih && <Latihan onClose={() => setLatih(false)} />}
       {!q.trim() && (
         <div className="kategori" role="group" aria-label="Kategori frasa">
           <button type="button" aria-pressed={cat === 'simpanan'} onClick={() => setCat('simpanan')}><Star aria-hidden="true" /> Simpananku</button>

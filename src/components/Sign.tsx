@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Cell } from '../lib/reading'
 import { LANGS, type Lang, type ReadingMode } from '../lib/types'
 import { useStore } from '../lib/store'
+import type { Nilai } from '../lib/ucapan'
 
 type Reader = typeof import('../lib/reading')
 let reader: Reader | undefined
@@ -34,18 +35,19 @@ function Ridge({ tone, next }: { tone: number; next?: number }) {
   )
 }
 
-export function Reading({ text, mode }: { text: string; mode?: ReadingMode }) {
+export function Reading({ text, mode, nilai }: { text: string; mode?: ReadingMode; nilai?: Nilai[] }) {
   const { baca } = useStore()
   const r = useReader()
   const m = mode ?? baca
   if (!r) return <p className="baca polos" lang="zh-Hant-TW">{text}</p>
   const cells = r.readCells(text)
   const groups: ReactNode[][] = []
+  let ke = 0
   cells.forEach((c: Cell, i) => {
     if (c.syl) {
       const n = cells[i + 1]
       groups.push([
-        <span className="suku" key={i}>
+        <span className={nilai ? 'suku n-' + (nilai[ke++] ?? 'beda') : 'suku'} key={i}>
           <Ridge tone={c.spoken ?? c.syl.tone} next={n?.syl ? n.spoken : undefined} />
           <span className="han">{c.char}</span>
           <span className="bunyi">{r.renderReading(c.syl, m)}</span>

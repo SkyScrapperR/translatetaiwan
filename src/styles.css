@@ -167,9 +167,40 @@ select option { color: #14302c; background: #fff; }
 .saran li span:last-child, .riwayat li span:last-child { color: var(--biru); font-weight: 600; font-size: 1.0625rem; }
 .riwayat li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
-.paket { display: grid; gap: .7rem; justify-items: start; background: var(--muka); border-radius: 12px; padding: 1rem; }
+.paket { display: grid; gap: .8rem; background: var(--muka); border-radius: 12px; padding: 1rem; }
 .paket p { text-wrap: pretty; }
-.paket .pesan, .pengaturan progress { width: 100%; }
+.paket-atur .isi-paket, .paket-atur .tombol, .paket .pesan, .pengaturan progress { width: 100%; }
+.isi-paket li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .8rem; padding: .55rem 0; }
+.isi-paket li + li { border-top: 1px solid var(--batas); }
+.isi-paket li > svg { color: var(--tinta-2); width: 1.4rem; height: 1.4rem; }
+.isi-paket li[data-siap] > svg { color: light-dark(#1d7a3c, #7fd69a); stroke-width: 3; }
+.isi-paket strong, .isi-paket small { display: block; line-height: 1.3; }
+.isi-paket small { font-size: .9rem; color: var(--tinta-2); }
+.isi-paket li > span { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Ucapan dan latihan */
+.ucap { display: grid; gap: .6rem; justify-items: start; }
+.ucap > .pesan { width: 100%; }
+.ucap-hasil { display: grid; gap: .5rem; width: 100%; padding: 1rem; border-radius: 12px; background: var(--muka); }
+.ucap-hasil > p:first-child strong { font-size: 1.375rem; font-weight: 800; margin-right: .2rem; }
+.ucap-hasil .baca { --han-uk: 1.75rem; }
+.ucap-hasil .bunyi { color: var(--tinta-2); }
+.ucap-hasil .punggung path { stroke: light-dark(#c98a00, #f5b82e); }
+.ucap-hasil .punggung .sambung { stroke: var(--tinta); }
+.n-nada .han, .kunci-nilai .n-nada { background: var(--awas); border-radius: 4px; padding: 0 .1em; }
+.n-beda .han, .kunci-nilai .n-beda { background: var(--merah-muda); color: var(--merah); border-radius: 4px; padding: 0 .1em; }
+.kunci-nilai span { font-weight: 600; }
+.ajak { display: flex; align-items: center; gap: .9rem; width: 100%; padding: .9rem 1rem .8rem; border-radius: 12px; background: var(--emas); color: #14302c; }
+.ajak svg { width: 1.7rem; height: 1.7rem; }
+.ajak strong, .ajak small { display: block; line-height: 1.3; }
+.ajak small { font-size: .9rem; }
+.soal { display: grid; gap: .5rem; justify-items: center; align-content: center; text-align: center; min-height: 9rem; }
+.soal p { color: var(--tinta-2); }
+.soal strong { font-size: 1.625rem; font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.dengar-soal { border-radius: 50%; width: 88px; height: 88px; }
+.dengar-soal svg { width: 2.2rem; height: 2.2rem; }
+.latihan .dialog-isi { min-height: 60dvh; align-content: start; }
+.latihan .lekat { position: sticky; bottom: 0; padding: .6rem 0 .2rem; background: var(--kabut); }
 
 /* Ngobrol */
 .isi.ngobrol { padding: 0 .75rem calc(var(--nav) + .6rem + env(safe-area-inset-bottom)); gap: 0; min-height: 0; align-content: stretch; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); max-width: 44rem; }
@@ -222,6 +253,17 @@ select option { color: #14302c; background: #fff; }
 .isi:has(.pesanan) { padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
 .sakelar { display: flex; align-items: flex-start; gap: .7rem; min-height: 44px; padding: .5rem 0; cursor: pointer; }
 .sakelar input { width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--papan); flex: none; }
+
+.berlapis { overflow: hidden; border-radius: 12px; }
+.berlapis > div { position: relative; overflow: hidden; }
+.berlapis img { display: block; width: 100%; }
+.berlapis.besar-foto { overflow: auto; max-height: 72dvh; }
+.berlapis.besar-foto > div { width: 230%; }
+.berlapis button { position: absolute; display: flex; align-items: center; padding: 0 4px; border-radius: 3px; background: #1c2a66; color: #fff; font-weight: 700; line-height: 1.15; }
+.alat-foto { display: flex; justify-content: space-between; gap: 1rem; }
+.tumpuk { display: grid; justify-items: center; gap: .2rem; width: 100%; }
+.tumpuk .utama { width: 100%; }
+.bacafoto li { scroll-margin: 6rem; }
 
 /* Frasa */
 .cari { display: flex; gap: .5rem; align-items: center; }

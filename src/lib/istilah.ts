@@ -1,3 +1,4 @@
+import { MASAKAN } from '../data/masakan'
 import { parseChineseNumber } from './numbers'
 import type { Lang } from './types'
 
@@ -185,7 +186,10 @@ export function istilah(text: string, from: Lang, to: Lang): [string, string][] 
     if (from === 'en' && to === 'zh' && en) masuk(en, zh)
   }
   if (from === 'id' && to === 'zh') ID_KE_ZH.forEach(([a, b]) => masuk(a, b))
-  if (from === 'zh' && to === 'id') ZH_KE_ID.forEach(([a, b]) => masuk(a, b))
+  if (from === 'zh' && to === 'id') {
+    ZH_KE_ID.forEach(([a, b]) => masuk(a, b))
+    for (const [zh, arti] of MASAKAN) if (zh.length > 2) masuk(zh, arti[0]!.toLowerCase() + arti.slice(1))
+  }
 
   let sisa = text
   const out: [string, string][] = []

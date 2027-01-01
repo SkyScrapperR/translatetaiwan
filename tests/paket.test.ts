@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PAKET } from '../src/data/paket'
 import { kataHilang } from '../src/lib/cek'
 import { angkaJelas, istilah, pecah, rapikan, susunPerintah, tanpaNya } from '../src/lib/istilah'
 import { missingNumbers } from '../src/lib/numbers'
@@ -93,14 +92,16 @@ function opfs() {
 }
 
 describe('unduhan paket', () => {
-  const isi = new Uint8Array(2500).map((_, i) => i % 251)
-  const asli = { ...PAKET }
-  let simpan: ReturnType<typeof opfs>
+  const isi = Object.fromEntries(
+    ['vad', 'id', 'zh', 'en', 'cari', 'baca', 'model'].map((n, k) => [n, new Uint8Array(n === 'model' ? 2500 : 300 + k).map((_, i) => (i * (k + 3)) % 251)]),
+  ) as Record<string, Uint8Array<ArrayBuffer>>
+  const jumlah = Object.values(isi).reduce((n, x) => n + x.length, 0)
+  let simpan: Record<string, ReturnType<typeof opfs>>
   let ambil: ReturnType<typeof vi.fn>
   const range = (init: RequestInit) => (init.headers as Record<string, string>).range!.match(/\d+/g)!.map(Number) as [number, number]
-  const jawab = (init: RequestInit, ubah?: (d: Uint8Array) => void) => {
+  const jawab = (u: string, init: RequestInit, ubah?: (d: Uint8Array) => void) => {
     const [a, b] = range(init)
-    const d = isi.slice(a, b + 1)
+    const d = isi[u]!.slice(a, b + 1)
     ubah?.(d)
     return new Response(d, { status: 206 })
   }
@@ -108,20 +109,42 @@ describe('unduhan paket', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.useFakeTimers({ toFake: ['setTimeout'] })
-    simpan = opfs()
-    ambil = vi.fn(async (_: string, init: RequestInit) => jawab(init))
+    simpan = {}
+    ambil = vi.fn(async (u: string, init: RequestInit) => jawab(u, init))
+    const akar = {
+      getDirectoryHandle: async (n: string) => (simpan[n] ??= opfs()).dir,
+      removeEntry: async (n: string) => void delete simpan[n],
+    }
     vi.stubGlobal('fetch', ambil)
     vi.stubGlobal('caches', { keys: async () => [] })
     vi.stubGlobal('FileSystemFileHandle', class { createWritable() {} })
-    vi.stubGlobal('navigator', { onLine: true, storage: { getDirectory: async () => simpan.dir, estimate: async () => ({ quota: 1e12, usage: 0 }) } })
+    vi.stubGlobal('AudioWorkletNode', class {})
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      mediaDevices: { getUserMedia: async () => ({}) },
+      storage: { getDirectory: async () => akar, estimate: async () => ({ quota: 1e12, usage: 0 }) },
+    })
   })
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })
   async function muat() {
-    const { PAKET: P } = await import('../src/data/paket')
-    Object.assign(P, { total: 2500, potong: 1000, sha256: [0, 1000, 2000].map((a) => createHash('sha256').update(isi.subarray(a, a + 1000)).digest('hex')) })
+    const data = await import('../src/data/paket')
+    const POTONG = 1000
+    vi.doMock('../src/data/paket', () => ({
+      POTONG,
+      PAKET: Object.fromEntries(
+        Object.entries(data.PAKET).map(([p, x]) => [p, {
+          folder: x.folder,
+          berkas: Object.fromEntries(Object.keys(x.berkas).map((b) => {
+            const d = isi[b]!
+            const sha256 = Array.from({ length: Math.ceil(d.length / POTONG) }, (_, i) => createHash('sha256').update(d.subarray(i * POTONG, (i + 1) * POTONG)).digest('hex'))
+            return [b, { url: b, ukuran: d.length, sha256 }]
+          })),
+        }]),
+      ),
+    }))
     const m = await import('../src/lib/paket')
     await m.cekPaket()
     return m
@@ -131,61 +154,88 @@ describe('unduhan paket', () => {
     void p.finally(() => (beres = true))
     while (!beres) await vi.advanceTimersByTimeAsync(1000)
   }
+  afterEach(() => vi.doUnmock('../src/data/paket'))
 
-  it('daftar hash cocok dengan ukuran paket', () => {
-    expect(asli.sha256).toHaveLength(Math.ceil(asli.total / asli.potong))
-    expect(new Set(asli.sha256).size).toBe(asli.sha256.length)
+  it('daftar hash cocok dengan ukuran tiap berkas', async () => {
+    const { PAKET, POTONG } = await import('../src/data/paket')
+    const semua = Object.values(PAKET).flatMap((p) => Object.values(p.berkas))
+    for (const f of semua) {
+      expect(f.sha256).toHaveLength(Math.ceil(f.ukuran / POTONG))
+      expect(f.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[0-9a-f]{40}\//)
+    }
+    const h = semua.flatMap((f) => f.sha256)
+    expect(new Set(h).size).toBe(h.length)
   })
-  it('mengunduh semua potongan lalu siap, dengan isi yang sama persis', async () => {
+  it('mengunduh semuanya, yang kecil lebih dulu, dengan isi yang sama persis', async () => {
     const m = await muat()
-    expect(m.statusPaket()).toEqual({ fase: 'belum', bytes: 0 })
+    expect(m.statusPaket()).toMatchObject({ fase: 'diam', suara: { bisa: true, siap: false, bytes: 0 } })
     await tunggu(m.unduhPaket())
-    expect(m.statusPaket()).toMatchObject({ fase: 'siap', bytes: 2500 })
-    expect(new Uint8Array(await (await m.isiPaket()).arrayBuffer())).toEqual(isi)
+    const s = m.statusPaket()
+    expect(m.URUTAN.every((p) => s[p].siap)).toBe(true)
+    expect(m.URUTAN.reduce((n, p) => n + s[p].bytes, 0)).toBe(jumlah)
+    expect(ambil.mock.calls.map(([u]) => u).indexOf('model')).toBeGreaterThan(5)
+    for (const [p, b] of [['suara', 'id'], ['foto', 'baca'], ['terjemah', 'model']] as const) {
+      expect(new Uint8Array(await (await m.isiBerkas(p, b)).arrayBuffer())).toEqual(isi[b])
+    }
+  })
+  it('bisa memasang satu paket saja', async () => {
+    const m = await muat()
+    await tunggu(m.unduhPaket(['foto']))
+    expect(m.paketSiap('foto')).toBe(true)
+    expect(m.paketSiap('suara')).toBe(false)
+    expect(ambil).toHaveBeenCalledTimes(2)
+  })
+  it('paket terjemahan dari versi sebelumnya dikenali tanpa unduh ulang', async () => {
+    const { PAKET } = await import('../src/data/paket')
+    expect(PAKET.terjemah.folder).toBe('paket-hymt3-q4ks')
+    const lama = (simpan['paket-hymt3-q4ks'] = opfs())
+    for (const [i, n] of ['000', '001', '002'].entries()) lama.files.set(n, isi.model!.slice(i * 1000, (i + 1) * 1000))
+    const m = await muat()
+    expect(m.paketSiap('terjemah')).toBe(true)
   })
   it('potongan yang rusak diambil ulang, tidak pernah disimpan', async () => {
     const m = await muat()
-    ambil.mockImplementationOnce(async (_: string, init: RequestInit) => jawab(init, (d) => void (d[5]! ^= 1)))
-    await tunggu(m.unduhPaket())
-    expect(ambil).toHaveBeenCalledTimes(4)
-    expect(m.statusPaket().fase).toBe('siap')
+    ambil.mockImplementationOnce(async (u: string, init: RequestInit) => jawab(u, init, (d) => void (d[5]! ^= 1)))
+    await tunggu(m.unduhPaket(['foto']))
+    expect(ambil).toHaveBeenCalledTimes(3)
+    expect(m.paketSiap('foto')).toBe(true)
   })
   it('putus di tengah: yang sudah masuk disimpan dan tidak diunduh lagi', async () => {
     const m = await muat()
-    ambil.mockImplementation(async (_: string, init: RequestInit) => {
+    ambil.mockImplementation(async (u: string, init: RequestInit) => {
       if (range(init)[0] === 2000) throw new TypeError('putus')
-      return jawab(init)
+      return jawab(u, init)
     })
-    await tunggu(m.unduhPaket())
-    expect(m.statusPaket()).toMatchObject({ fase: 'gagal', bytes: 2000 })
+    await tunggu(m.unduhPaket(['terjemah']))
+    expect(m.statusPaket()).toMatchObject({ fase: 'gagal', terjemah: { bytes: 2000, siap: false } })
     ambil.mockClear()
-    ambil.mockImplementation(async (_: string, init: RequestInit) => jawab(init))
-    await tunggu(m.unduhPaket())
+    ambil.mockImplementation(async (u: string, init: RequestInit) => jawab(u, init))
+    await tunggu(m.unduhPaket(['terjemah']))
     expect(ambil).toHaveBeenCalledTimes(1)
-    expect(m.statusPaket().fase).toBe('siap')
+    expect(m.paketSiap('terjemah')).toBe(true)
   })
   it('server yang mengabaikan permintaan potongan ditolak', async () => {
     const m = await muat()
-    ambil.mockImplementation(async () => new Response(isi, { status: 200 }))
-    await tunggu(m.unduhPaket())
+    ambil.mockImplementation(async () => new Response(isi.cari!, { status: 200 }))
+    await tunggu(m.unduhPaket(['foto']))
     expect(m.statusPaket().fase).toBe('gagal')
-    expect(simpan.files.size).toBe(0)
+    expect(Object.values(simpan).every((x) => x.files.size === 0)).toBe(true)
   })
-  it('memori kurang dijelaskan sebelum mengunduh', async () => {
+  it('ruang penyimpanan kurang dijelaskan sebelum mengunduh', async () => {
     const m = await muat()
     ;(navigator.storage as unknown as { estimate: unknown }).estimate = async () => ({ quota: 1000, usage: 0 })
     await tunggu(m.unduhPaket())
-    expect(m.statusPaket()).toMatchObject({ fase: 'gagal', pesan: expect.stringContaining('1,5 GB') })
+    expect(m.statusPaket()).toMatchObject({ fase: 'gagal', pesan: expect.stringContaining('penyimpanan') })
     expect(ambil).not.toHaveBeenCalled()
   })
-  it('HP dengan RAM di bawah 4 GB tidak ditawari', async () => {
+  it('RAM di bawah 4 GB: suara dan foto tetap ditawarkan, terjemahan tidak', async () => {
     Object.assign(navigator, { deviceMemory: 2 })
-    expect((await muat()).statusPaket().fase).toBe('tidak-didukung')
+    expect((await muat()).statusPaket()).toMatchObject({ terjemah: { bisa: false }, suara: { bisa: true }, foto: { bisa: true } })
   })
-  it('paket bisa dihapus', async () => {
+  it('satu paket bisa dihapus tanpa mengganggu yang lain', async () => {
     const m = await muat()
     await tunggu(m.unduhPaket())
-    await m.hapusPaket()
-    expect(m.statusPaket()).toEqual({ fase: 'belum', bytes: 0 })
+    await m.hapusPaket('terjemah')
+    expect(m.statusPaket()).toMatchObject({ terjemah: { siap: false, bytes: 0 }, foto: { siap: true } })
   })
 })

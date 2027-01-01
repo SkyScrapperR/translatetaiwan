@@ -1,4 +1,5 @@
 import { getState } from './store'
+import { dengarLokal, suaraSiap } from './suara-lokal'
 import { LANGS, type Lang } from './types'
 
 const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
@@ -86,14 +87,14 @@ const Ctor = () => {
   const w = globalThis as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
-export const canListen = () => !!Ctor()
+export const canListen = () => !!Ctor() || suaraSiap()
 
 const PESAN: Record<string, string> = {
   'not-allowed': 'Mikrofon belum diizinkan. Buka izin situs di browser, lalu nyalakan mikrofon.',
   'service-not-allowed': 'HP ini menolak input suara di aplikasi. Pakai tombol mikrofon di keyboard.',
   'no-speech': 'Tidak terdengar suara. Ketuk lagi, lalu bicara lebih dekat.',
   'audio-capture': 'Mikrofon tidak ditemukan.',
-  network: 'Input suara butuh internet. Ketik saja dulu, atau pakai mikrofon di keyboard.',
+  network: 'Mikrofon ini butuh internet. Pasang paket suara di Pengaturan supaya jalan tanpa sinyal.',
   'language-not-supported': 'Bahasa ini belum didukung input suara di HP kamu.',
 }
 
@@ -101,15 +102,31 @@ export interface Listening {
   stop(): void
   cancel(): void
 }
+export interface Dengar {
+  interim(t: string): void
+  done(t: string): void
+  error(msg: string): void
+}
 
-export function listen(lang: Lang, on: { interim(t: string): void; done(t: string): void; error(msg: string): void }): Listening | null {
-  const C = Ctor()
-  if (!C) {
-    on.error('Browser ini belum mendukung input suara. Pakai tombol mikrofon di keyboard.')
+/**
+ * Dengan internet memakai pengenal suara browser. Tanpa internet, atau kalau pengguna mengutamakan HP,
+ * memakai paket suara. Sinyal yang putus di tengah dialihkan ke paket suara tanpa perlu mengetuk lagi.
+ */
+export function listen(lang: Lang, on: Dengar): Listening | null {
+  stopSpeaking()
+  const lokal = suaraSiap()
+  if (lokal && (!navigator.onLine || getState().utamakanHp || !Ctor())) return dengarLokal(lang, on)
+  if (!Ctor()) {
+    on.error('Browser ini belum mendukung input suara. Pasang paket suara di Pengaturan, atau pakai mikrofon di keyboard.')
     return null
   }
-  stopSpeaking()
-  const r = new C()
+  let kini: Listening | null = null
+  kini = dengarBrowser(lang, on, lokal ? () => (kini = dengarLokal(lang, on)) : undefined)
+  return kini && { stop: () => kini?.stop(), cancel: () => kini?.cancel() }
+}
+
+function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening | null {
+  const r = new (Ctor()!)()
   r.lang = LANGS[lang].suara
   r.interimResults = true
   r.continuous = false
@@ -127,6 +144,7 @@ export function listen(lang: Lang, on: { interim(t: string): void; done(t: strin
   }
   r.onerror = (e) => {
     if (e.error === 'aborted') return finish(() => on.done(text))
+    if (pindah && ['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)) return finish(pindah)
     finish(() => on.error(PESAN[e.error] ?? 'Input suara gagal. Ketik saja dulu, atau pakai mikrofon di keyboard.'))
   }
   r.onend = () => finish(() => on.done(text))

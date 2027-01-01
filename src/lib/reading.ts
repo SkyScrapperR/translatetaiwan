@@ -77,7 +77,7 @@ export function readText(text: string, mode: ReadingMode): string {
   return readCells(text)
     .map((c) => (c.syl ? renderReading(c.syl, mode) + ' ' : c.char))
     .join('')
-    .replace(/\s+([，。？！、：；,.?!])/g, '$1')
+    .replace(/\s+([，。？！、：；,.?!)）」』】])/g, '$1')
     .replace(/ {2,}/g, ' ')
     .trim()
 }

@@ -5,6 +5,7 @@ import { checkKey, testAi } from '../lib/engine'
 import { DEFAULTS, setState, useStore } from '../lib/store'
 import type { Lang, ReadingMode } from '../lib/types'
 import { usePaket } from '../lib/paket'
+import { pasangAplikasi, usePasang } from '../lib/pasang'
 import { Dialog } from './Dialog'
 import { Paket } from './Paket'
 
@@ -110,12 +111,20 @@ function Ai() {
 export function Settings({ onClose }: { onClose(): void }) {
   const s = useStore()
   const paket = usePaket()
+  const bisaPasang = usePasang()
   const [msg, setMsg] = useState('')
   const [yakin, setYakin] = useState(false)
   return (
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
       <Paket />
-      {paket.fase !== 'siap' && <Bawaan />}
+      {!paket.terjemah.siap && <Bawaan />}
+      {bisaPasang && (
+        <section>
+          <h3>Pasang ke layar utama</h3>
+          <p>Terbuka seperti aplikasi biasa, dan simpanannya tidak mudah terhapus browser.</p>
+          <button type="button" className="kedua" onClick={() => void pasangAplikasi()}>Pasang aplikasi</button>
+        </section>
+      )}
       <Ai />
 
       <fieldset className="pilihan tegak">
@@ -143,7 +152,7 @@ export function Settings({ onClose }: { onClose(): void }) {
 
       <section>
         <h3>Mesin cadangan</h3>
-        <label className="sakelar"><input type="checkbox" checked={s.utamakanHp} onChange={(e) => setState({ utamakanHp: e.target.checked })} /><span>Saat ada internet, tetap utamakan penerjemah di HP. Teks tidak dikirim ke mana pun.</span></label>
+        <label className="sakelar"><input type="checkbox" checked={s.utamakanHp} onChange={(e) => setState({ utamakanHp: e.target.checked })} /><span>Tetap olah di HP walau ada internet. Suara, foto, dan teks tidak dikirim ke mana pun.</span></label>
         <label className="sakelar"><input type="checkbox" checked={s.pakaiMyMemory} onChange={(e) => setState({ pakaiMyMemory: e.target.checked })} /><span>Boleh pakai MyMemory kalau mesin lain gagal. Teks dikirim ke layanan luar.</span></label>
       </section>
 

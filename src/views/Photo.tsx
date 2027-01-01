@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImageUp, Minus, Plus, TriangleAlert } from 'lucide-react'
+import { FotoBerlapis } from '../components/FotoBerlapis'
+import { PaketMini } from '../components/Paket'
 import type { ShowData } from '../components/Show'
 import { useReader } from '../components/Sign'
 import { TranslateError } from '../lib/engine'
+import { paketSiap, usePaket } from '../lib/paket'
 import { readPhoto, shrink, type PhotoItem, type PhotoResult } from '../lib/photo'
 import { setState, useStore, type Pantangan } from '../lib/store'
 
@@ -53,9 +56,14 @@ export function orderText(picked: { zh: string; n: number }[], takeaway: boolean
 }
 
 export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSettings(): void }) {
-  const { pantangan } = useStore()
+  const { pantangan, kunciGroq, pin, utamakanHp } = useStore()
   const reader = useReader()
+  const paket = usePaket()
   const [image, setImage] = useState('')
+  const [file, setFile] = useState<Blob | null>(null)
+  const [lapis, setLapis] = useState(true)
+  const [maju, setMaju] = useState('')
+  const [tanpaArti, setTanpaArti] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [butuhKunci, setButuhKunci] = useState(false)
@@ -65,11 +73,13 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
   const abort = useRef<AbortController | null>(null)
   const hasil = useRef<HTMLElement>(null)
   useEffect(() => () => abort.current?.abort(), [])
+  const adaHasil = !!result
+  const berlapis = !!result?.items.some((i) => i.kotak)
   useEffect(() => {
-    if (result) hasil.current?.scrollIntoView({ block: 'start' })
-  }, [result])
+    if (adaHasil && !berlapis) hasil.current?.scrollIntoView({ block: 'start' })
+  }, [adaHasil, berlapis])
 
-  async function run(src: string) {
+  async function run(src: string, asli: Blob) {
     abort.current?.abort()
     const c = (abort.current = new AbortController())
     setBusy(true)
@@ -77,14 +87,39 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
     setError('')
     setResult(null)
     setQty({})
+    setMaju('')
+    setTanpaArti(0)
     try {
-      setResult(await readPhoto(src, c.signal))
+      const pakaiAi = navigator.onLine && !!(kunciGroq || pin) && !utamakanHp
+      if (pakaiAi || !paketSiap('foto')) {
+        try {
+          setResult(await readPhoto(src, c.signal))
+          return
+        } catch (e) {
+          if (c.signal.aborted || !paketSiap('foto')) throw e
+        }
+      }
+      const { bacaLokal, artikan } = await import('../lib/foto-lokal')
+      const r = await bacaLokal(asli, c.signal, (n, dari) => setMaju(`Membaca tulisan ${n} dari ${dari}`))
+      setResult(r)
+      let n = r.items.filter((i) => i.arti).length
+      const tulis = () => setMaju(n < r.items.length ? `Mengartikan ${n + 1} dari ${r.items.length}` : '')
+      tulis()
+      const kurang = await artikan(r, c.signal, (i, arti) => {
+        n++
+        tulis()
+        setResult((x) => x && { ...x, items: x.items.map((it, k) => (k === i ? { ...it, arti } : it)) })
+      })
+      setTanpaArti(kurang)
     } catch (e) {
       if (c.signal.aborted) return
       setError(e instanceof Error ? e.message : 'Foto gagal dibaca.')
       setButuhKunci(e instanceof TranslateError && e.kode === 'pin')
     } finally {
-      if (abort.current === c) setBusy(false)
+      if (abort.current === c) {
+        setBusy(false)
+        setMaju('')
+      }
     }
   }
   async function onFile(f?: File) {
@@ -94,7 +129,9 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
     try {
       const src = await shrink(f)
       setImage(src)
-      await run(src)
+      setFile(f)
+      setLapis(true)
+      await run(src, f)
     } catch {
       setError('File ini tidak bisa dibuka sebagai foto.')
     }
@@ -124,33 +161,37 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
             <p>Menu, label makanan, papan jalan, jadwal shift, slip gaji, atau chat LINE dari atasan.</p>
           </div>
         )}
-        {image && <img className="gambar" src={image} alt="Foto yang dibaca" />}
+        {image && (berlapis ? <FotoBerlapis src={image} items={result!.items} tampil={lapis} onTampil={setLapis} onPilih={(i) => document.getElementById('foto-' + i)?.scrollIntoView({ block: 'center' })} /> : <img className="gambar" src={image} alt="Foto yang dibaca" />)}
         <div className="tombol foto-tombol">
           <label className="utama">{input(true)}<Camera aria-hidden="true" />{image ? 'Foto lagi' : 'Ambil foto'}</label>
           <label className="kedua">{input(false)}<ImageUp aria-hidden="true" />Dari galeri</label>
         </div>
-        <AvoidPicker />
-        <p className="halus">Foto dikirim ke mesin AI untuk dibaca dan tidak disimpan aplikasi ini. Tutupi nomor paspor atau rekening dulu.</p>
+        {!result && !busy && <AvoidPicker />}
+        {!kunciGroq && !pin && <PaketMini nama="foto">Pasang pembaca foto sekali saja. Setelah itu menu dan papan bisa dibaca tanpa internet.</PaketMini>}
+        {!result && <p className="halus">{(kunciGroq || pin) && !utamakanHp ? 'Saat ada internet, foto dikirim ke mesin AI untuk dibaca dan tidak disimpan aplikasi ini. Tutupi nomor paspor atau rekening dulu.' : paket.foto.siap ? 'Foto dibaca di HP ini dan tidak dikirim ke mana pun.' : 'Foto hanya dipakai untuk dibaca dan tidak disimpan aplikasi ini.'}</p>}
       </div>
       <div className="kolom" aria-live="polite">
-        {busy && <div className="papan tunggu" role="status"><span className="sr">Membaca foto</span><svg viewBox="0 0 300 60" aria-hidden="true"><path d="M10 45L55 15L85 36L130 8L165 40L200 22L240 46L290 18" pathLength="1" /></svg></div>}
+        {busy && !result && <div className="papan tunggu" role="status"><span className={maju ? undefined : 'sr'}>{maju || 'Membaca foto'}</span><svg viewBox="0 0 300 60" aria-hidden="true"><path d="M10 45L55 15L85 36L130 8L165 40L200 22L240 46L290 18" pathLength="1" /></svg></div>}
         {error && (
           <div className="pesan salah" role="alert">
             <span>{error}</span>
             {butuhKunci && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
-            {image && <button type="button" className="teks" onClick={() => void run(image)}>Coba lagi</button>}
+            {image && <button type="button" className="teks" onClick={() => file && void run(image, file)}>Coba lagi</button>}
           </div>
         )}
         {result && (
           <article className="bacafoto" ref={hasil}>
             <h2>{JENIS[result.jenis]}</h2>
-            <p className="ringkas">{result.ringkasan}</p>
+            {result.ringkasan && <p className="ringkas">{result.ringkasan}</p>}
+            {maju && <p className="halus" role="status">{maju}</p>}
+            {result.jenis === 'menu' && <AvoidPicker />}
+            {tanpaArti > 0 && <p className="pesan awas"><span>{tanpaArti} tulisan belum ada artinya, karena penerjemahnya belum tersedia. Pasang paket terjemahan di Pengaturan.</span><button type="button" className="teks" onClick={onSettings}>Buka</button></p>}
             {result.peringatan.map((p) => <p key={p} className="pesan awas"><TriangleAlert /> <span>{p}</span></p>)}
             <ul>
               {result.items.map((it, i) => (
-                <li key={i}>
+                <li key={i} id={'foto-' + i}>
                   <div>
-                    <p className="arti">{it.arti}</p>
+                    {(it.arti || busy) && <p className="arti">{it.arti || '…'}</p>}
                     <p lang="zh-Hant-TW" className="zh">{it.zh}</p>
                     {result.jenis === 'menu' && reader && <p className="lafal">{reader.readText(it.zh, 'indo')}</p>}
                     {it.catatan && <p className="halus">{it.catatan}</p>}
@@ -158,10 +199,10 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
                   </div>
                   <div className="harga">
                     {it.harga != null && <strong>{nt(it.harga)}</strong>}
-                    {result.jenis === 'menu' && (
+                    {result.jenis === 'menu' && (it.harga != null || !berlapis) && (
                       <div className="jumlah">
-                        {!!qty[i] && <><button type="button" className="ikon kecil" onClick={() => bump(i, -1)} aria-label={`Kurangi ${it.arti}`}><Minus /></button><output>{qty[i]}</output></>}
-                        <button type="button" className="ikon kecil" onClick={() => bump(i, 1)} aria-label={`Tambah ${it.arti}`}><Plus /></button>
+                        {!!qty[i] && <><button type="button" className="ikon kecil" onClick={() => bump(i, -1)} aria-label={`Kurangi ${it.arti || it.zh}`}><Minus /></button><output>{qty[i]}</output></>}
+                        <button type="button" className="ikon kecil" onClick={() => bump(i, 1)} aria-label={`Tambah ${it.arti || it.zh}`}><Plus /></button>
                       </div>
                     )}
                   </div>
@@ -176,7 +217,7 @@ export function Photo({ onShow, onSettings }: { onShow(d: ShowData): void; onSet
         <div className="pesanan">
           <p><strong>{picked.reduce((s, p) => s + p.n, 0)} porsi</strong>{total > 0 && ` ${nt(total)}`}</p>
           <label className="sakelar"><input type="checkbox" checked={bawa} onChange={(e) => setBawa(e.target.checked)} /><span>Bawa pulang</span></label>
-          <button type="button" className="utama" onClick={() => onShow({ text: orderText(picked, bawa, pantangan), lang: 'zh', sumber: picked.map((p) => `${p.n} ${p.arti}`).join(', ') })}>Tunjukkan pesanan</button>
+          <button type="button" className="utama" onClick={() => onShow({ text: orderText(picked, bawa, pantangan), lang: 'zh', sumber: picked.map((p) => `${p.n} ${p.arti || p.zh}`).join(', ') })}>Tunjukkan pesanan</button>
         </div>
       )}
     </>

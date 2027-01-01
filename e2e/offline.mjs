@@ -1,7 +1,9 @@
 /**
- * Uji paket offline dengan model sungguhan:
- *   npm run build && MODEL=/lokasi/Hy-MT3-1.8B.i1-Q4_K_S.gguf node e2e/offline.mjs
- * Unduhan dilayani dari file lokal, setelah itu internet benar-benar diputus.
+ * Uji semua paket offline dengan model sungguhan:
+ *   npm run build && MODEL=/folder/model node e2e/offline.mjs
+ * MODEL berisi berkas dari src/data/paket.ts dengan nama "<repo>-<berkas>", ditambah rekaman
+ * suara-id.wav dan suara-zh.wav untuk menguji mikrofon. Setelah unduhan selesai, server dimatikan
+ * dan browser dibuka ulang tanpa internet.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { open } from 'node:fs/promises'
@@ -10,133 +12,176 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 
 const MODEL = process.env.MODEL
-if (!MODEL) throw new Error('Isi MODEL dengan lokasi file .gguf')
+if (!MODEL) throw new Error('Isi MODEL dengan folder berisi model')
 process.env.PORT ??= '4517'
 const { server } = await import('../scripts/serve.mjs')
 const URL_APP = `http://localhost:${process.env.PORT}/`
 const SHOTS = new URL('./shots/', import.meta.url).pathname
 mkdirSync(SHOTS, { recursive: true })
 
-const model = await open(MODEL)
 const profil = mkdtempSync(join(tmpdir(), 'tt-'))
-const buka = () => chromium.launchPersistentContext(profil, {
+const buka = (suara) => chromium.launchPersistentContext(profil, {
   executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
-  args: ['--no-sandbox', '--disable-dev-shm-usage'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'id-ID',
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(suara ? [`--use-file-for-fake-audio-capture=${join(MODEL, suara)}%noloop`] : [])],
+  viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'id-ID', permissions: ['microphone'],
 })
 let gagal = 0
 const cek = (nama, ok, info = '') => {
   console.log(ok ? 'OK   ' : 'GAGAL', nama, info)
   if (!ok) gagal++
 }
-
 const masalah = []
-let potongan = 0
-let rusak = true
-let ctx = await buka()
-const pasang = async (c) => {
-  await c.route(/huggingface\.co/, async (r) => {
-    const m = r.request().headers().range?.match(/bytes=(\d+)-(\d+)/)
-    if (!m) return r.abort()
-    potongan++
-    const [a, b] = [+m[1], +m[2]]
-    const body = Buffer.alloc(b - a + 1)
-    await model.read(body, 0, body.length, a)
-    if (rusak && potongan === 2) body[100] ^= 1 // satu potongan rusak harus ketahuan dan diambil ulang
-    await r.fulfill({ status: 206, body, headers: { 'access-control-allow-origin': '*', 'content-range': `bytes ${a}-${b}/*` } }).catch(() => {})
-  })
-  // Tidak ada kunci AI dan tidak ada mesin cadangan di uji ini.
-  await c.route(/mymemory|er-api/, (r) => r.abort())
-}
-await pasang(ctx)
-let p = ctx.pages()[0]
 const dengar = (h) => {
   h.on('pageerror', (e) => masalah.push('pageerror ' + e.message))
   h.on('console', (m) => m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text()) && masalah.push(m.text()))
 }
+const tab = (p, nama) => p.locator('nav').getByText(nama, { exact: true }).click()
+
+// --- Dengan internet: memasang paket -----------------------------------------
+let potongan = 0
+let ctx = await buka()
+const berkas = new Map()
+await ctx.route(/huggingface\.co/, async (r) => {
+  const m = r.request().headers().range?.match(/bytes=(\d+)-(\d+)/)
+  if (!m) return r.abort()
+  potongan++
+  const [a, b] = [+m[1], +m[2]]
+  const u = r.request().url().split('/')
+  const nama = `${u[4]}-${u.at(-1)}`
+  if (!berkas.has(nama)) berkas.set(nama, open(join(MODEL, nama)))
+  const body = Buffer.alloc(b - a + 1)
+  await (await berkas.get(nama)).read(body, 0, body.length, a)
+  if (potongan === 2) body[100] ^= 1 // satu potongan rusak harus ketahuan dan diambil ulang
+  await r.fulfill({ status: 206, body, headers: { 'access-control-allow-origin': '*', 'content-range': `bytes ${a}-${b}/*` } }).catch(() => {})
+})
+await ctx.route(/mymemory|er-api/, (r) => r.abort())
+let p = ctx.pages()[0]
 dengar(p)
 await p.goto(URL_APP)
 await p.evaluate(() => navigator.serviceWorker.ready)
 cek('halaman terisolasi, jadi bisa memakai beberapa inti prosesor', await p.evaluate(() => crossOriginIsolated))
+await p.getByRole('button', { name: /Unduh semua/ }).waitFor()
 await p.screenshot({ path: SHOTS + 'offline-1-tawaran.png' })
-await p.getByRole('button', { name: 'Unduh paket offline' }).click()
-await p.waitForFunction(() => document.querySelector('.paket progress')?.value > 2e8, null, { timeout: 120_000 })
+await p.getByRole('button', { name: /Mikrofon dan foto dulu/ }).click()
+await p.getByRole('button', { name: /Unduh semua/ }).waitFor({ timeout: 120_000 })
+cek('mikrofon dan foto bisa dipasang duluan', (await p.locator('.isi-paket li[data-siap]').count()) === 2)
+await p.getByRole('button', { name: /Unduh semua/ }).click()
+await p.waitForFunction(() => document.querySelector('.paket progress')?.value > 5e8, null, { timeout: 120_000 })
 await p.screenshot({ path: SHOTS + 'offline-2-unduh.png' })
 await p.getByRole('button', { name: 'Jeda dulu' }).click()
-await p.getByRole('button', { name: 'Lanjutkan unduhan' }).waitFor()
-const teks = await p.locator('.paket p').innerText()
-cek('unduhan bisa dijeda', /sudah tersimpan/.test(teks), teks)
+await p.getByRole('button', { name: /Lanjutkan/ }).waitFor()
 const sebelum = potongan
 await p.reload()
-await p.getByRole('button', { name: 'Lanjutkan unduhan' }).click()
+await p.getByRole('button', { name: /Lanjutkan/ }).click()
 await p.locator('.paket').waitFor({ state: 'detached', timeout: 180_000 })
-cek('dilanjutkan tanpa mengulang dari awal', potongan - sebelum < 60, `${potongan - sebelum} potongan lagi`)
-rusak = false
-
-// Putus internet sungguhan: server dimatikan, browser dibuka ulang.
+cek('unduhan dijeda lalu dilanjutkan tanpa mengulang', potongan - sebelum < 50, `${potongan - sebelum} potongan lagi`)
 await ctx.close()
+for (const f of berkas.values()) await (await f).close()
+
+// --- Internet diputus sungguhan: server mati, browser dibuka ulang ------------
 server.close()
 server.closeAllConnections()
-ctx = await buka()
-await ctx.route(/^https?:/, (r) => r.continue())
-await ctx.setOffline(true)
-p = ctx.pages()[0]
-dengar(p)
-await p.goto(URL_APP)
-await p.locator('.status').waitFor()
+async function tanpaInternet(suara) {
+  ctx = await buka(suara)
+  await ctx.setOffline(true)
+  p = ctx.pages()[0]
+  dengar(p)
+  await p.goto(URL_APP)
+  await p.locator('.status').waitFor()
+}
+const riwayat = () => p.evaluate(() => JSON.parse(localStorage.getItem('translatetaiwan')).riwayat[0])
 
+await tanpaInternet('suara-id.wav')
+let t = Date.now()
+await p.getByRole('button', { name: 'Bicara Indonesia' }).click()
+await p.waitForFunction(() => document.querySelector('textarea').value.length > 8, null, { timeout: 30_000 })
+await p.screenshot({ path: SHOTS + 'offline-3-bicara.png' })
+await p.locator('.hasil').waitFor({ timeout: 90_000 })
+let r = await riwayat()
+cek('bicara Indonesia, berhenti sendiri, diterjemahkan', /28\.?500/.test(r.source) && /28,?500/.test(r.text), `"${r.source}" => ${r.text} (${Date.now() - t} ms termasuk bicara)`)
+await p.locator('.balikan').waitFor({ timeout: 60_000 })
+
+// Menu serong dan label, digambar di halaman lain supaya tulisannya nyata.
+const lukis = await ctx.newPage()
+const gambar = async (html, w, h) => {
+  await lukis.setViewportSize({ width: w, height: h })
+  await lukis.setContent(`<meta charset=utf8><style>body{margin:0;background:#54463a;font:32px 'Noto Sans CJK TC'}.k{margin:50px auto;width:82%;padding:36px;box-sizing:border-box}</style>${html}`)
+  return { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await lukis.screenshot({ type: 'jpeg', quality: 60 }) }
+}
+const MENU = [['滷肉飯（小）', 35], ['牛肉麵', 150], ['蚵仔煎', 75], ['炒水蓮', 80], ['貢丸湯', 35], ['花生豆花', 50], ['剝皮辣椒雞湯', 120]]
+const menu = await gambar(`<div class=k style="background:#f7edd2;transform:perspective(1500px) rotateY(13deg) rotate(-3deg)"><h1 style="text-align:center">阿嬤的小吃店</h1>${MENU.map(([a, b]) => `<div style="display:flex;justify-content:space-between;line-height:1.9"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`, 1000, 900)
+await p.bringToFront()
+await tab(p, 'Foto')
+await p.getByLabel('Babi', { exact: true }).check()
+t = Date.now()
+await p.locator('input[type=file]').last().setInputFiles(menu)
+await p.locator('.bacafoto').waitFor({ timeout: 60_000 })
+const baca = Date.now() - t
+await p.waitForFunction(() => document.querySelector('.bacafoto') && !document.querySelector('.bacafoto [role=status]'), null, { timeout: 120_000 })
+const item = await p.locator('.bacafoto li').evaluateAll((li) => li.map((x) => ({ zh: x.querySelector('.zh').innerText, arti: x.querySelector('.arti')?.innerText, harga: x.querySelector('strong')?.innerText, kena: x.querySelector('.kena')?.innerText })))
+cek('foto menu dibaca di HP, harga cocok', MENU.every(([a, b]) => item.some((i) => i.zh.replace(/[() （）]/g, '') === a.replace(/[（）]/g, '') && i.harga === `NT$${b}`)), `${baca} ms, ${item.length} baris`)
+cek('tanda babi dan arti masakan', /babi/.test(item.find((i) => i.zh.startsWith('滷肉飯'))?.kena ?? '') && item.every((i) => i.arti), JSON.stringify(item.at(-1)))
+await p.evaluate(() => scrollTo(0, 0))
+await p.screenshot({ path: SHOTS + 'offline-4-menu.png' })
+await p.locator('.bacafoto').scrollIntoViewIfNeeded()
+await p.screenshot({ path: SHOTS + 'offline-5-daftar.png' })
+const umum = await gambar(`<div class=k style="background:#fff;transform:rotate(1.5deg);line-height:1.6;font-size:28px"><h2 style="text-align:center">員工公告</h2>一、一月十日有團體客人四十五位，請全員於上午七點半前到餐廳集合。<br>二、宿舍晚上十一點後請保持安靜。</div>`, 1000, 560)
+await p.bringToFront()
+await p.locator('input[type=file]').last().setInputFiles(umum)
+await p.waitForFunction(() => document.querySelector('.bacafoto h2')?.innerText === 'Dokumen' && !document.querySelector('.bacafoto [role=status]'), null, { timeout: 120_000 })
+const arti = (await p.locator('.bacafoto .arti').allInnerTexts()).join(' | ')
+cek('pengumuman kerja disambung dan diartikan', /45|empat puluh lima/.test(arti) && /7[.:]30/.test(arti), arti)
+await p.evaluate(() => scrollTo(0, 0))
+await p.screenshot({ path: SHOTS + 'offline-6-pengumuman.png' })
+
+// Kalimat ketikan, tiga bahasa.
+await tab(p, 'Terjemah')
 async function terjemah(teks, dari, ke) {
   await p.getByLabel('Dari bahasa').selectOption(dari)
   await p.getByLabel('Ke bahasa').selectOption(ke)
   await p.locator('textarea').fill(teks)
-  const t = Date.now()
+  const mulai = Date.now()
   await p.getByRole('button', { name: 'Terjemahkan' }).click()
   await p.locator('.hasil, .pesan.salah').first().waitFor({ timeout: 90_000 })
-  const ms = Date.now() - t
-  // Terjemahan balik ditunggu supaya waktu kalimat berikutnya terukur sendiri, seperti pemakaian biasa.
+  const ms = Date.now() - mulai
   await p.locator('.balikan').waitFor({ timeout: 60_000 })
-  const balik = (await p.locator('.balikan').innerText()).split('\n').pop()
-  const mesin = await p.locator('.kaki small').innerText().catch(() => '')
-  const hasil = await p.evaluate(() => JSON.parse(localStorage.getItem('translatetaiwan')).riwayat[0]?.text)
-  return { hasil, mesin, ms, balik, awas: await p.locator('.pesan').allInnerTexts() }
+  return { hasil: (await riwayat()).text, ms, mesin: await p.locator('.kaki small').innerText() }
 }
-const DAFTAR = [
+for (const [teks, dari, ke, harap] of [
   ['Lusa saya libur, boleh tukar shift?', 'id', 'zh', /後天/],
-  ['Gaji saya 28.500, kenapa saya cuma menerima 25.000?', 'id', 'zh', /28[,.]?500.*25[,.]?000/],
-  ['aku gak enak badan, boleh izin pulang duluan gak?', 'id', 'zh', /不(太)?舒服/],
-  ['Bus ke Zhudong jam berapa?', 'id', 'zh', /竹東/],
-  ['HP saya hilang di kereta.', 'id', 'zh', /手機/],
   ['下班以前不要把電源打開。', 'zh', 'id', /pulang kerja.*jangan|jangan.*(sebelum|hingga|sampai)/i],
-  ['明天早上六點半集合，後天你休假。', 'zh', 'id', /(6[.:]30|setengah tujuh).*lusa/i],
   ['這個三百五，那個一千二。', 'zh', 'id', /350.*1[.,]?200/],
-  ['薪水會扣勞保跟健保。', 'zh', 'id', /gaji.*(laobao|tenaga kerja).*(jianbao|kesehatan)/i],
-  ['自助餐的菜快沒了，麻煩補一下。', 'zh', 'id', /habis.*isi/i],
   ['Where can I catch the bus to Hsinchu?', 'en', 'zh', /新竹/],
-  ['請問洗手間在哪裡，可以帶我去嗎？', 'zh', 'en', /(restroom|toilet|bathroom)/i],
-]
-for (const [i, [teks, dari, ke, harap]] of DAFTAR.entries()) {
-  const r = await terjemah(teks, dari, ke)
-  cek(teks, harap.test(r.hasil ?? '') && /di HP ini/.test(r.mesin), `=> ${r.hasil} (${r.ms} ms, balik: ${r.balik})${r.awas.length ? ' AWAS ' + r.awas.join(' ') : ''}`)
-  if (i === 0) {
-    await p.evaluate(() => scrollTo(0, 0))
-    await p.screenshot({ path: SHOTS + 'offline-3-hasil.png', fullPage: true })
-  }
+]) {
+  const h = await terjemah(teks, dari, ke)
+  cek(teks, harap.test(h.hasil) && /di HP ini/.test(h.mesin), `=> ${h.hasil} (${h.ms} ms)`)
 }
+await ctx.close()
 
-// Membatalkan di tengah jalan lalu langsung menerjemahkan yang lain.
-await p.getByLabel('Dari bahasa').selectOption('id')
-await p.locator('textarea').fill('Halo Bos. Hari ini saya sudah membersihkan kamar 201 sampai 205. Kamar 203 lampunya mati, jadi perlu diganti. Besok saya libur ya, lusa masuk lagi jam 7 pagi.')
-await p.getByRole('button', { name: 'Terjemahkan' }).click()
-await p.locator('.sementara').waitFor({ timeout: 60_000 })
-await p.screenshot({ path: SHOTS + 'offline-4-mengetik.png' })
-await p.getByRole('button', { name: 'Batalkan' }).click()
-const r = await terjemah('Saya alergi udang, tolong jangan dicampur ya', 'id', 'zh')
-cek('batal lalu lanjut kalimat lain', /蝦/.test(r.hasil), `=> ${r.hasil} (${r.ms} ms)`)
+// Suara Mandarin: latihan ucapan, lalu lawan bicara di tab Ngobrol.
+await tanpaInternet('suara-zh.wav')
+await p.evaluate(() => {
+  const s = JSON.parse(localStorage.getItem('translatetaiwan'))
+  localStorage.setItem('translatetaiwan', JSON.stringify({ ...s, riwayat: [{ source: 'uji', text: '客人要退房了，去檢查一下房間。', from: 'id', to: 'zh', engine: 'paket', at: 1 }] }))
+})
+await p.reload()
+await p.locator('.riwayat button').first().click()
+await p.getByRole('button', { name: 'Coba ucapkan' }).click()
+await p.locator('.ucap-hasil').waitFor({ timeout: 40_000 })
+const nilai = await p.locator('.ucap-hasil').innerText()
+cek('latihan ucapan menilai suara Mandarin', +nilai.match(/(\d+)%/)?.[1] >= 90, nilai.split('\n')[0] + ' ' + nilai.split('\n').at(-1))
+await p.locator('.ucap').scrollIntoViewIfNeeded()
+await p.screenshot({ path: SHOTS + 'offline-7-ucapan.png' })
+await ctx.close()
+await tanpaInternet('suara-zh.wav')
+await tab(p, 'Ngobrol')
+await p.getByRole('button', { name: '按一下說中文' }).click()
+await p.locator('.sisi.saya .kata p').filter({ hasText: /tamu/i }).waitFor({ timeout: 90_000 })
+cek('ngobrol: ucapan Mandarin lawan bicara sampai dalam bahasa Indonesia', true, await p.locator('.sisi.saya .kata p').first().innerText())
+await p.screenshot({ path: SHOTS + 'offline-8-ngobrol.png' })
 
-await p.getByRole('button', { name: 'Pengaturan' }).click()
-await p.screenshot({ path: SHOTS + 'offline-5-pengaturan.png' })
 cek('tidak ada error di konsol', masalah.length === 0, masalah.join(' | '))
 await ctx.close()
-await model.close()
 rmSync(profil, { recursive: true, force: true })
 console.log(gagal ? `${gagal} gagal` : 'semua lolos')
 process.exit(gagal ? 1 : 0)

@@ -1,80 +1,120 @@
 import { useSyncExternalStore } from 'react'
-import wasmUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url'
-import { PAKET } from '../data/paket'
+import wllamaUrl from '@wllama/wllama/esm/wasm/wllama.wasm?url'
+import ortUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
+import tinyUrl from '../assets/tinyasr/tinyasr.wasm?url'
+import tinyRelaxedUrl from '../assets/tinyasr/tinyasr-relaxed.wasm?url'
+import { PAKET, POTONG, type Berkas, type NamaPaket } from '../data/paket'
 
 /**
- * Paket offline 1,1 GB. Disimpan sebagai potongan 16 MB di penyimpanan privat browser,
- * jadi unduhan yang putus bisa dilanjutkan dan tiap potongan dicek keasliannya.
+ * Paket offline: suara, foto, dan terjemahan. Tiap berkas disimpan sebagai potongan 16 MB di penyimpanan
+ * privat browser, jadi unduhan yang putus bisa dilanjutkan dan tiap potongan dicek keasliannya.
  */
-export type Fase = 'cek' | 'tidak-didukung' | 'belum' | 'unduh' | 'siap' | 'gagal'
-export interface StatusPaket {
-  fase: Fase
+export type { NamaPaket }
+export type Fase = 'cek' | 'diam' | 'unduh' | 'gagal'
+export interface Bagian {
   bytes: number
-  pesan?: string
+  total: number
+  siap: boolean
+  /** Apakah HP dan browser ini sanggup menjalankannya. */
+  bisa: boolean
 }
+export type StatusPaket = Record<NamaPaket, Bagian> & { fase: Fase; pesan?: string }
 
-export const TOTAL = PAKET.total
-export { wasmUrl }
+/** Yang kecil lebih dulu, supaya suara dan foto sudah bisa dipakai selagi terjemahan masih diunduh. */
+export const URUTAN: NamaPaket[] = ['suara', 'foto', 'terjemah']
+export { wllamaUrl, ortUrl, tinyUrl, tinyRelaxedUrl }
 
-let status: StatusPaket = { fase: 'cek', bytes: 0 }
+interface Potong {
+  paket: NamaPaket
+  url: string
+  nama: string
+  awal: number
+  n: number
+  sha256: string
+}
+const namaPotong = (berkas: string, i: number) => (berkas === 'model' ? '' : berkas + '-') + String(i).padStart(3, '0')
+const potongan = (paket: NamaPaket, hanya?: string): Potong[] =>
+  Object.entries(PAKET[paket].berkas)
+    .filter(([b]) => !hanya || b === hanya)
+    .flatMap(([b, f]: [string, Berkas]) =>
+      f.sha256.map((sha256, i) => ({ paket, url: f.url, nama: namaPotong(b, i), awal: i * POTONG, n: Math.min(POTONG, f.ukuran - i * POTONG), sha256 })),
+    )
+export const ukuranPaket = (p: NamaPaket) => Object.values(PAKET[p].berkas).reduce((n, f) => n + f.ukuran, 0)
+
+const kosong = (bisa: Record<NamaPaket, boolean>): Record<NamaPaket, Bagian> =>
+  Object.fromEntries(URUTAN.map((p) => [p, { bytes: 0, total: ukuranPaket(p), siap: false, bisa: bisa[p] }])) as Record<NamaPaket, Bagian>
+
+const tidak = { suara: false, foto: false, terjemah: false }
+let status: StatusPaket = { fase: 'cek', ...kosong(tidak) }
 const pendengar = new Set<() => void>()
 function ubah(s: StatusPaket) {
   status = s
   pendengar.forEach((f) => f())
 }
 export const statusPaket = () => status
+export const paketSiap = (p: NamaPaket) => status[p].siap && status[p].bisa
 export const usePaket = () => useSyncExternalStore((f) => (pendengar.add(f), () => pendengar.delete(f)), statusPaket)
 
-const ukuran = (i: number) => Math.min(PAKET.potong, PAKET.total - i * PAKET.potong)
-const nama = (i: number) => String(i).padStart(3, '0')
-
-function didukung() {
-  const ram = (navigator as { deviceMemory?: number }).deviceMemory
-  return (
+function kemampuan(): Record<NamaPaket, boolean> {
+  const simpan =
     typeof WebAssembly === 'object' &&
     typeof navigator.storage?.getDirectory === 'function' &&
     typeof FileSystemFileHandle === 'function' &&
-    'createWritable' in FileSystemFileHandle.prototype &&
-    (ram === undefined || ram >= 4)
-  )
+    'createWritable' in FileSystemFileHandle.prototype
+  if (!simpan) return tidak
+  const ram = (navigator as { deviceMemory?: number }).deviceMemory
+  return {
+    suara: !!navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode === 'function',
+    foto: true,
+    terjemah: ram === undefined || ram >= 4,
+  }
 }
 
-const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(PAKET.folder, { create: true })
+const folder = async (p: NamaPaket) => (await navigator.storage.getDirectory()).getDirectoryHandle(PAKET[p].folder, { create: true })
 
 /** Potongan hanya muncul di folder setelah selesai ditulis, jadi ukuran yang pas berarti utuh. */
-async function berkas(dir: FileSystemDirectoryHandle, i: number): Promise<File | null> {
+async function berkas(dir: FileSystemDirectoryHandle, p: Potong): Promise<File | null> {
   try {
-    const f = await (await dir.getFileHandle(nama(i))).getFile()
-    return f.size === ukuran(i) ? f : null
+    const f = await (await dir.getFileHandle(p.nama)).getFile()
+    return f.size === p.n ? f : null
   } catch {
     return null
   }
 }
 
-async function semua(): Promise<(File | null)[]> {
-  const dir = await folder()
-  return Promise.all(PAKET.sha256.map((_, i) => berkas(dir, i)))
+async function ada(p: NamaPaket, hanya?: string): Promise<(File | null)[]> {
+  const dir = await folder(p)
+  return Promise.all(potongan(p, hanya).map((x) => berkas(dir, x)))
+}
+
+async function hitung(): Promise<Record<NamaPaket, Bagian>> {
+  const out = kosong(kemampuan())
+  for (const p of URUTAN) {
+    if (!out[p].bisa) continue
+    const f = await ada(p)
+    out[p].bytes = f.reduce((n, x) => n + (x?.size ?? 0), 0)
+    out[p].siap = f.every(Boolean)
+  }
+  return out
 }
 
 export async function cekPaket(): Promise<void> {
-  if (!didukung()) return ubah({ fase: 'tidak-didukung', bytes: 0 })
   try {
-    const ada = await semua()
-    if (status.fase === 'unduh') return
-    ubah({ fase: ada.every(Boolean) ? 'siap' : 'belum', bytes: ada.reduce((n, f) => n + (f?.size ?? 0), 0) })
+    const b = await hitung()
+    if (status.fase !== 'unduh') ubah({ fase: 'diam', ...b })
   } catch {
-    ubah({ fase: 'tidak-didukung', bytes: 0 })
+    ubah({ fase: 'diam', ...kosong(tidak) })
   }
 }
 
 /** Blob gabungan hanya menunjuk ke file di penyimpanan, tidak memuat 1 GB ke memori. */
-export async function isiPaket(): Promise<Blob> {
-  const ada = await semua()
-  if (!ada.every((f) => f !== null)) {
+export async function isiBerkas(p: NamaPaket, nama: string): Promise<Blob> {
+  const f = await ada(p, nama)
+  if (!f.length || !f.every((x) => x !== null)) {
     await cekPaket()
     throw new Error('paket tidak lengkap')
   }
-  return new Blob(ada as File[])
+  return new Blob(f as File[])
 }
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
@@ -82,33 +122,31 @@ const jeda = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 class Gagal extends Error {}
 
-async function ambil(dir: FileSystemDirectoryHandle, i: number, signal: AbortSignal, maju: (n: number) => void) {
-  const n = ukuran(i)
-  const awal = i * PAKET.potong
+async function ambil(p: Potong, signal: AbortSignal, maju: (n: number) => void) {
   for (let coba = 1; ; coba++) {
     try {
-      const res = await fetch(PAKET.url, { headers: { range: `bytes=${awal}-${awal + n - 1}` }, cache: 'no-store', signal })
+      const res = await fetch(p.url, { headers: { range: `bytes=${p.awal}-${p.awal + p.n - 1}` }, cache: 'no-store', signal })
       if (res.status !== 206 || !res.body) {
         void res.body?.cancel()
         throw new Error('status ' + res.status)
       }
-      const data = new Uint8Array(n)
+      const data = new Uint8Array(p.n)
       let at = 0
       for (const r = res.body.getReader(); ; ) {
         const { done, value } = await r.read()
         if (done) break
-        if (at + value.length > n) throw new Error('kelebihan isi')
+        if (at + value.length > p.n) throw new Error('kelebihan isi')
         data.set(value, at)
         maju((at += value.length))
       }
-      if (at !== n || hex(await crypto.subtle.digest('SHA-256', data)) !== PAKET.sha256[i]) throw new Error('isi tidak cocok')
-      const w = await (await dir.getFileHandle(nama(i), { create: true })).createWritable()
+      if (at !== p.n || hex(await crypto.subtle.digest('SHA-256', data)) !== p.sha256) throw new Error('isi tidak cocok')
+      const w = await (await (await folder(p.paket)).getFileHandle(p.nama, { create: true })).createWritable()
       try {
         await w.write(data)
         await w.close()
       } catch (e) {
         await w.abort().catch(() => {})
-        throw (e as DOMException).name === 'QuotaExceededError' ? new Gagal('Ruang penyimpanan HP penuh. Kosongkan sekitar 1,5 GB, lalu lanjutkan.') : e
+        throw (e as DOMException).name === 'QuotaExceededError' ? new Gagal('Ruang penyimpanan HP penuh. Kosongkan dulu, lalu lanjutkan.') : e
       }
       return
     } catch (e) {
@@ -119,52 +157,73 @@ async function ambil(dir: FileSystemDirectoryHandle, i: number, signal: AbortSig
   }
 }
 
-/** Mesin 10 MB ikut disimpan di cache aplikasi, supaya terbuka lagi tanpa internet. */
-async function simpanMesin() {
+/** Mesin tiap paket ikut disimpan di cache aplikasi, supaya terbuka lagi tanpa internet. */
+async function simpanMesin(p: NamaPaket) {
   const cache = (await caches.keys()).find((k) => k.startsWith('tt-'))
-  if (cache && !(await caches.match(wasmUrl))) await (await caches.open(cache)).add(wasmUrl)
+  if (!cache) return
+  for (const url of { terjemah: [wllamaUrl], foto: [ortUrl], suara: [tinyUrl, tinyRelaxedUrl] }[p]) {
+    if (!(await caches.match(url))) await (await caches.open(cache)).add(url)
+  }
 }
 
 let henti: AbortController | null = null
 export const jedaUnduh = () => henti?.abort()
 
-export async function unduhPaket(): Promise<void> {
-  if (status.fase === 'unduh' || status.fase === 'siap') return
+export async function unduhPaket(mau: NamaPaket[] = URUTAN): Promise<void> {
+  if (status.fase === 'unduh' || status.fase === 'cek') return
+  const pilih = URUTAN.filter((p) => mau.includes(p) && status[p].bisa && !status[p].siap)
+  if (!pilih.length) return
   const c = (henti = new AbortController())
-  ubah({ fase: 'unduh', bytes: status.bytes })
+  ubah({ ...status, fase: 'unduh', pesan: undefined })
   let layar: WakeLockSentinel | undefined
   try {
-    const ada = await semua()
-    const berjalan = new Map<number, number>(ada.map((f, i) => [i, f?.size ?? 0]))
-    const bytes = () => [...berjalan.values()].reduce((a, b) => a + b, 0)
+    const berjalan = new Map<Potong, number>()
+    const antre: Potong[] = []
+    for (const p of pilih) {
+      const f = await ada(p)
+      potongan(p).forEach((x, i) => {
+        berjalan.set(x, f[i]?.size ?? 0)
+        if (!f[i]) antre.push(x)
+      })
+    }
+    const sisa = antre.reduce((n, x) => n + x.n, 0)
     const { quota = Infinity, usage = 0 } = await navigator.storage.estimate()
-    if (quota - usage < TOTAL - bytes() + 50e6) throw new Gagal('Ruang penyimpanan HP tidak cukup. Kosongkan sekitar 1,5 GB, lalu coba lagi.')
+    if (quota - usage < sisa + 50e6) throw new Gagal(`Ruang penyimpanan HP tidak cukup. Kosongkan sekitar ${tulisUkuran(sisa + 300e6)}, lalu coba lagi.`)
     await navigator.storage.persist?.().catch(() => false)
     layar = await navigator.wakeLock?.request('screen').catch(() => undefined)
-    await simpanMesin()
+    for (const p of pilih) await simpanMesin(p)
 
-    const dir = await folder()
-    const antre = ada.flatMap((f, i) => (f ? [] : [i]))
+    const beres = new Set([...berjalan].filter(([x, n]) => n === x.n).map(([x]) => x))
+    const lapor = () => {
+      const b = { ...status }
+      for (const p of pilih) {
+        const punya = [...berjalan.keys()].filter((x) => x.paket === p)
+        b[p] = { ...b[p], bytes: punya.reduce((n, x) => n + berjalan.get(x)!, 0), siap: punya.every((x) => beres.has(x)) }
+      }
+      ubah({ ...b, fase: 'unduh' })
+    }
     let terakhir = 0
     await Promise.all(
       [0, 1, 2].map(async () => {
-        for (let i = antre.shift(); i !== undefined && !c.signal.aborted; i = antre.shift()) {
-          const ini = i
-          await ambil(dir, ini, c.signal, (n) => {
+        for (let x = antre.shift(); x && !c.signal.aborted; x = antre.shift()) {
+          const ini = x
+          await ambil(ini, c.signal, (n) => {
             berjalan.set(ini, n)
             if (Date.now() - terakhir < 250 || c.signal.aborted) return
             terakhir = Date.now()
-            ubah({ fase: 'unduh', bytes: bytes() })
+            lapor()
           })
+          beres.add(ini)
+          lapor()
         }
       }),
     )
-    status = { fase: 'belum', bytes: bytes() }
+    status = { ...status, fase: 'diam' }
     await cekPaket()
   } catch (e) {
     const dijeda = c.signal.aborted
     c.abort()
-    status = { fase: 'belum', bytes: 0 }
+    status = { ...status, fase: 'diam' }
     await cekPaket()
     if (!dijeda) ubah({ ...status, fase: 'gagal', pesan: e instanceof Gagal ? e.message : 'Unduhan terputus. Yang sudah masuk tetap tersimpan, tinggal lanjutkan.' })
   } finally {
@@ -172,10 +231,12 @@ export async function unduhPaket(): Promise<void> {
   }
 }
 
-export async function hapusPaket(): Promise<void> {
+export async function hapusPaket(p: NamaPaket): Promise<void> {
   henti?.abort()
-  await (await navigator.storage.getDirectory()).removeEntry(PAKET.folder, { recursive: true }).catch(() => {})
+  await (await navigator.storage.getDirectory()).removeEntry(PAKET[p].folder, { recursive: true }).catch(() => {})
   await cekPaket()
 }
+
+export const tulisUkuran = (n: number) => (n >= 1e9 ? (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' GB' : Math.round(n / 1e6) + ' MB')
 
 if (typeof navigator !== 'undefined' && typeof document !== 'undefined') void cekPaket()

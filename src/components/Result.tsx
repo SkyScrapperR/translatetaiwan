@@ -8,6 +8,7 @@ import { isSaved, toggleSaved, useStore } from '../lib/store'
 import { LANGS, type Engine, type Translation } from '../lib/types'
 import type { ShowData } from './Show'
 import { Sign } from './Sign'
+import { Ucap } from './Ucap'
 
 const MESIN: Record<Engine, string> = {
   frasa: 'Frasa siap pakai',
@@ -81,6 +82,7 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
         </p>
       )}
       {t.tip && <p className="tip">{t.tip}</p>}
+      {t.to === 'zh' && !bacaan && <Ucap text={t.text} />}
       <div className="kaki">
         <small>{MESIN[t.engine]}</small>
         {onReply && <button type="button" className="teks" onClick={onReply}><Reply /> Giliran dia menjawab</button>}

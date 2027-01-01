@@ -2,11 +2,13 @@ const CACHE = 'tt-__VERSI__'
 const FILES = '__FILES__'
 const MESIN = '__MESIN__'
 
+const jenis = (url) => url.split('/').pop().replace(/-.{8}\.wasm$/, '')
+
 /** HP yang sudah memasang paket offline harus tetap punya mesinnya setelah aplikasi diperbarui. */
 async function bawaMesin(cache) {
   const lama = (await Promise.all((await caches.keys()).filter((k) => k.startsWith('tt-')).map(async (k) => (await caches.open(k)).keys()))).flat()
-  if (!lama.some((r) => r.url.endsWith('.wasm'))) return
-  for (const f of MESIN) {
+  const punya = new Set(lama.filter((r) => r.url.endsWith('.wasm')).map((r) => jenis(r.url)))
+  for (const f of MESIN.filter((m) => punya.has(jenis(m)))) {
     const ada = await caches.match(f)
     await (ada ? cache.put(f, ada) : cache.add(f))
   }

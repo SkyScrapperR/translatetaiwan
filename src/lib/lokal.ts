@@ -1,6 +1,6 @@
 import type { Wllama } from '@wllama/wllama'
 import { angkaJelas, pecah, rapikan, susunPerintah } from './istilah'
-import { isiPaket, statusPaket, wasmUrl } from './paket'
+import { isiBerkas, paketSiap, wllamaUrl } from './paket'
 import type { Lang, Tone } from './types'
 
 /** Penerjemah yang berjalan di HP. Model dimuat saat pertama dipakai dan dilepas kalau aplikasi lama ditinggal. */
@@ -38,13 +38,13 @@ export function maafkan() {
   pernahTutup = false
   ingat.lepas()
 }
-export const lokalSiap = () => statusPaket().fase === 'siap' && !pernahTutup
+export const lokalSiap = () => paketSiap('terjemah') && !pernahTutup
 
 let mesin: Promise<Wllama> | null = null
 
 async function muat(): Promise<Wllama> {
-  const [{ Wllama, LoggerWithoutDebug }, isi] = await Promise.all([import('@wllama/wllama'), isiPaket()])
-  const w = new Wllama({ default: new URL(wasmUrl, location.href).href }, { logger: LoggerWithoutDebug })
+  const [{ Wllama, LoggerWithoutDebug }, isi] = await Promise.all([import('@wllama/wllama'), isiBerkas('terjemah', 'model')])
+  const w = new Wllama({ default: new URL(wllamaUrl, location.href).href }, { logger: LoggerWithoutDebug })
   ingat.pasang()
   const pergi = () => ingat.lepas()
   addEventListener('pagehide', pergi)

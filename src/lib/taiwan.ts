@@ -10,6 +10,7 @@ export const TW_CHAR: Record<string, string> = {
 
 /** Kata yang di Taiwan dibaca dengan nada penuh, atau yang rawan salah baca. */
 export const TW_WORD: Record<string, string> = {
+  阿嬤: 'ā mà',
   早上: 'zǎo shàng', 晚上: 'wǎn shàng', 衣服: 'yī fú', 客氣: 'kè qì', 便宜: 'pián yí', 知道: 'zhī dào', 告訴: 'gào sù',
   清楚: 'qīng chǔ', 舒服: 'shū fú', 時候: 'shí hòu', 地方: 'dì fāng', 喜歡: 'xǐ huān', 名字: 'míng zì', 朋友: 'péng yǒu',
   漂亮: 'piào liàng', 先生: 'xiān shēng', 學生: 'xué shēng', 認識: 'rèn shì', 消息: 'xiāo xí', 休息: 'xiū xí',

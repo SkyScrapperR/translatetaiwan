@@ -1,7 +1,7 @@
 {
   "name": "translatetaiwan",
   "private": true,
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Penerjemah Indonesia, English, dan Mandarin Taiwan untuk kerja dan jalan-jalan di Taiwan",
   "engines": {
@@ -17,6 +17,7 @@
   "dependencies": {
     "@wllama/wllama": "^4.1.0",
     "lucide-react": "^1.98.0",
+    "onnxruntime-web": "^1.31.1",
     "opencc-js": "^1.4.2",
     "pinyin-pro": "^3.29.5",
     "react": "^19.3.1",

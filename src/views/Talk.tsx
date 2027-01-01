@@ -4,6 +4,7 @@ import { Reading } from '../components/Sign'
 import { hangatkan, translate } from '../lib/engine'
 import { listen, primeSpeech, speak, stopSpeaking, type Listening } from '../lib/speech'
 import { addHistory, setState, useStore } from '../lib/store'
+import { hangatkanSuara } from '../lib/suara-lokal'
 import { LANGS, type Lang, type Translation } from '../lib/types'
 
 export interface Message {
@@ -89,6 +90,10 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
   const [interim, setInterim] = useState('')
   const [err, setErr] = useState<{ who: Who; msg: string } | null>(null)
   const mic = useRef<Listening | null>(null)
+
+  useEffect(() => {
+    if (!navigator.onLine) hangatkanSuara([saya, dia])
+  }, [saya])
 
   useEffect(() => () => {
     mic.current?.cancel()
