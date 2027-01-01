@@ -1,6 +1,7 @@
 import { getState } from './store'
 import { dengarLokal, suaraSiap } from './suara-lokal'
 import { LANGS, type Lang } from './types'
+import { diamkan, siapkanPengeras, ucapMandarin } from './ucap'
 
 const synth = typeof window === 'undefined' ? undefined : window.speechSynthesis
 let voices: SpeechSynthesisVoice[] = []
@@ -23,6 +24,7 @@ export const hasVoice = (lang: Lang) => !!pickVoice(lang)
 
 /** iOS hanya mengizinkan suara yang dipicu ketukan; panggil ini di dalam ketukan sebelum menunggu jaringan. */
 export function primeSpeech() {
+  siapkanPengeras()
   if (!synth) return
   const u = new SpeechSynthesisUtterance(' ')
   u.volume = 0
@@ -31,13 +33,47 @@ export function primeSpeech() {
 
 export function stopSpeaking() {
   synth?.cancel()
+  diamkan()
 }
 
-export function speak(text: string, lang: Lang, opts: { pelan?: boolean } = {}): Promise<void> {
+// Suara HP yang sekali gagal biasanya gagal terus, jadi tidak ditunggu lagi sampai aplikasi dibuka ulang.
+let suaraHpGagal = false
+export const lupakanSuaraGagal = () => (suaraHpGagal = false)
+
+function perluSuaraAplikasi(): boolean {
+  const pilihan = getState().suaraMandarin
+  if (pilihan !== 'auto') return pilihan === 'aplikasi'
+  if (!synth || suaraHpGagal) return true
+  refresh()
+  // Daftar kosong berarti belum selesai dimuat, bukan tidak punya.
+  const v = pickVoice('zh')
+  return v ? !navigator.onLine && !v.localService : voices.length > 0
+}
+
+/** Mandarin selalu bisa diucapkan: kalau suara HP tidak ada atau diam saja, suara aplikasi menggantikan. */
+export async function speak(text: string, lang: Lang, opts: { pelan?: boolean } = {}): Promise<void> {
+  const aplikasi = () => ucapMandarin(text, opts.pelan ? 0.6 : getState().lajuSuara)
+  if (lang !== 'zh') return suaraHp(text, lang, opts)
+  if (perluSuaraAplikasi()) {
+    synth?.cancel()
+    return aplikasi()
+  }
+  siapkanPengeras()
+  try {
+    await suaraHp(text, lang, opts)
+  } catch (e) {
+    if (getState().suaraMandarin === 'hp') throw e
+    suaraHpGagal = true
+    await aplikasi()
+  }
+}
+
+function suaraHp(text: string, lang: Lang, opts: { pelan?: boolean } = {}): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!synth) return reject(new Error('Browser ini tidak punya suara.'))
     refresh()
     synth.cancel()
+    diamkan()
     const u = new SpeechSynthesisUtterance(text)
     const v = pickVoice(lang)
     u.lang = LANGS[lang].suara
@@ -49,7 +85,7 @@ export function speak(text: string, lang: Lang, opts: { pelan?: boolean } = {}):
         synth.cancel()
         reject(new Error(lang === 'zh' ? 'Suara tidak keluar. Cek volume media, lalu pasang suara "Mandarin (Taiwan)" di pengaturan teks-ke-ucapan HP.' : 'Suara tidak keluar. Cek volume media HP.'))
       }
-    }, 5000)
+    }, lang === 'zh' && getState().suaraMandarin === 'auto' ? 2500 : 5000)
     u.onstart = () => {
       started = true
       clearTimeout(guard)

@@ -7,7 +7,7 @@ Penerjemah Indonesia, English, dan Mandarin Taiwan (aksara Tradisional) untuk be
 | Tab | Kegunaan |
 |---|---|
 | **Terjemah** | Ketik, bicara, atau tempel chat; arah bahasanya ditebak dari hurufnya. Pilih bicara ke siapa (siapa saja, tamu, atasan, teman) supaya sopannya pas. Ada arti balik untuk mengecek maksud, peringatan kalau ada angka, hari, larangan, atau bahan pantangan yang hilang, suara normal dan pelan, serta kartu layar penuh untuk ditunjukkan. |
-| **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan. |
+| **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan, dan arti baliknya tampil di sisimu. |
 | **Foto** | Baca menu, label, papan jalan, jadwal shift, slip gaji, atau tangkapan layar chat. Artinya ditempel di atas foto. Menu bisa dipilih lalu jadi kartu pesanan berbahasa Mandarin. Pantangan seperti babi atau sapi ditandai, tanggal kedaluwarsa Minguo dibaca. |
 | **Frasa** | 279 frasa tiga bahasa, termasuk yang sering *didengar* dari tamu, atasan, dan kasir. Ada sapaan Hokkien, Hakka, dan Atayal. **Latihan** 10 kalimat sekali duduk, diulang dengan jarak makin panjang. |
 | **Saku** | Nomor darurat, kartu alamat untuk sopir, kurs NT$ ke rupiah, cara baca angka, dan pengubah tahun Minguo di kemasan makanan. |
@@ -19,6 +19,18 @@ Setelah aplikasi dipasang ke layar utama Android, Translate TW muncul di menu **
 ### Istilah sendiri
 
 Di **Pengaturan** bisa ditambah nama teman kerja, tempat, atau kata yang sering salah, misalnya Bu Lin 林姐. Dipakai penerjemah di HP, AI, dan pengenal suara.
+
+### Supaya tidak salah paham
+
+- Kalau angka, jam, hari, larangan, kata "tidak", atau bahan pantangan dari kalimat asal tidak muncul di hasil, ada peringatan. Di Ngobrol kalimat itu **ditahan**: belum tampil dan belum diucapkan ke lawan bicara sampai kamu mengizinkan.
+- **Tanya dia, benar begini?** menampilkan kartu Mandarin berisi apa yang kamu tangkap, untuk dibenarkan atau dikoreksi lawan bicara.
+- Kalimat soal gaji, kontrak, obat, izin tinggal, dan bahaya diberi pengingat untuk dipastikan dulu.
+
+### Suara Mandarin
+
+Tombol Dengar memakai suara HP kalau ada, karena logatnya Taiwan. Kalau HP tidak punya suara Mandarin, suaranya butuh internet, atau diam saja, suara aplikasi menggantikan. Suara aplikasi ikut terpasang (0,9 MB), jadi selalu jalan tanpa internet. Bisa dipilih di **Pengaturan**.
+
+Modelnya [TinyZhTTS](https://github.com/Vist233/tiny-zh-tts) (Apache-2.0), dijalankan dengan kode sendiri di `src/lib/ucap-model.ts` yang hasilnya sama dengan kode aslinya. Waktu didengarkan oleh pengenal suara Mandarin di aplikasi ini, 99,9% suku kata dari 265 frasa terdengar benar dan 261 frasa sempurna. Logatnya Mandarin baku, bukan Taiwan, tetapi kata seperti 垃圾 tetap dibaca cara Taiwan.
 
 ### Cadangan data
 
@@ -61,11 +73,9 @@ Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartun
 - Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
 - Model sekecil ini sering meleset di istilah kerja dan Taiwan, jadi istilah yang cocok dari `src/data/istilah.ts` dikirim bersama kalimatnya. Isinya kata yang terbukti salah saat diuji tanpa bantuan, ditambah bahan makanan pantangan.
 - Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu.
-- Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel).
-- Diuji dengan 220 kalimat kerja dan jalan-jalan yang baru ditulis untuk pengujian ini. Pada 50 kalimat terakhir yang belum pernah dipakai, 6 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
+- Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel). Hanya benda, sifat, dan waktu yang diperiksa; kata kerja sengaja tidak, karena memaksakannya bisa merusak hasil yang sudah benar.
+- Diuji dengan lebih dari 300 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 40 kalimat terakhir yang belum pernah dipakai, sekitar 3 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
 - Hasil diberi peringatan kalau angka, hari, larangan, atau bahan seperti babi, sapi, udang, kacang, dan alkohol dari kalimat asal tidak muncul.
-
-Suara yang membacakan hasil memakai suara bawaan HP. Supaya keluar tanpa sinyal, pasang suara Mandarin (Taiwan) di setelan teks ke ucapan Android.
 
 ## Menyalakan AI (tidak wajib)
 
@@ -139,4 +149,4 @@ Menambah frasa cukup satu baris di `src/data/phrases.ts`; cara bacanya dibuat ot
 - [Alamat Sheipa Leisure Farm, 工商時報](https://www.ctee.com.tw/news/20260717701963-431207)
 - Kurs: [Rates By Exchange Rate API](https://www.exchangerate-api.com)
 
-Pustaka: React, wllama, ONNX Runtime Web, TinyASR, pinyin-pro, opencc-js, Lucide. Huruf Overpass berlisensi OFL (`src/fonts/OFL.txt`).
+Pustaka: React, wllama, ONNX Runtime Web, TinyASR, TinyZhTTS, pinyin-pro, opencc-js, Lucide. Huruf Overpass berlisensi OFL (`src/fonts/OFL.txt`).

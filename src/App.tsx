@@ -92,7 +92,7 @@ export function App() {
       <main className={'isi ' + tab}>
         <h1 className="sr">{TABS.find(([k]) => k === tab)![1]}</h1>
         {tab === 'terjemah' && <Translate draft={draft} setDraft={setDraft} onShow={setShow} onSettings={() => setSettings(true)} />}
-        {tab === 'ngobrol' && <Talk messages={messages} setMessages={setMessages} />}
+        {tab === 'ngobrol' && <Talk messages={messages} setMessages={setMessages} onShow={setShow} />}
         {pernahFoto && <Photo aktif={tab === 'foto'} kiriman={kiriman} onKiriman={() => setKiriman(null)} onShow={setShow} onSettings={() => setSettings(true)} />}
         {tab === 'frasa' && <Phrases onShow={setShow} onOpen={openTranslation} />}
         {tab === 'saku' && <Pocket onShow={setShow} />}

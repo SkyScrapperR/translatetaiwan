@@ -154,6 +154,7 @@ select option { color: #14302c; background: #fff; }
 .pesan svg { margin-top: .1em; }
 .salah { background: var(--merah-muda); color: var(--merah); }
 .awas { background: var(--awas); }
+.penting { background: var(--biru-muda); }
 .beres { background: light-dark(#dcefe2, #1d4030); }
 .balikan { font-size: 1.0625rem; text-wrap: pretty; }
 .balikan strong { display: block; font-size: .875rem; font-weight: 600; color: var(--tinta-2); }
@@ -220,6 +221,11 @@ select option { color: #14302c; background: #fff; }
 .kata .punggung .sambung { stroke: var(--tinta); }
 .kata .gagal { grid-column: 1 / -1; color: var(--merah); font-size: .9375rem; }
 .sisi.dia .gagal { color: #ffd0d8; }
+.kata .pesan, .kata .tahan, .kata .arti-balik, .kata .tanya { grid-column: 1 / -1; font-size: .9375rem; font-weight: 500; }
+.arti-balik { color: var(--tinta-2); }
+.arti-balik span { font-weight: 700; }
+.tanya { justify-self: start; }
+.tahan { display: grid; gap: .5rem; }
 .kosong { font-weight: 400; font-size: 1.0625rem; opacity: .85; }
 .bicara, .ketik { display: flex; gap: .5rem; align-items: center; }
 .mic-lebar { flex: 1; min-height: 60px; display: flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 8px; background: var(--emas); color: #14302c; font-size: 1.125rem; font-weight: 700; }

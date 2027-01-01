@@ -223,6 +223,14 @@ export const ID_KE_ZH: [id: string, zh: string][] = [
   ['jalur pendakian|trek', '步道'],
   ['kelewatan halte|kelewatan stasiun', '坐過站'],
   ['wastafel', '洗手台'],
+  ['sudah izin|sudah minta izin', '已經請假了'],
+  ['di kontrak tertulis', '合約上寫'],
+  ['mau titip', '要我幫你帶'],
+  ['titip di|dititip di|titipkan di', '寄放在'],
+  ['menarik napas|tarik napas', '吸氣'],
+  ['tidak boleh dipakai', '不能用來'],
+  ['meja depan', '櫃檯'],
+  ['diumumkan|umumkan', '廣播一下'],
 ]
 
 export const ZH_KE_ID: [zh: string, id: string][] = [
@@ -509,4 +517,12 @@ export const ZH_KE_ID: [zh: string, id: string][] = [
   ['坐回去', 'naik lagi ke arah balik'],
   ['最後一班車', 'bus atau kereta terakhir'],
   ['這班車', 'kendaraan ini'],
+  ['不然不算', 'kalau tidak, tidak akan dihitung'],
+  ['做不滿', 'kalau berhenti sebelum kontrak selesai'],
+  ['影印一下', 'difotokopi sebentar'],
+  ['有沒有比較好', 'sudah membaik belum'],
+  ['比較好了', 'sudah mendingan'],
+  ['鋪床', 'merapikan tempat tidur'],
+  ['少做一間', 'kurang satu kamar yang dibersihkan'],
+  ['人手不夠', 'kekurangan orang'],
 ]

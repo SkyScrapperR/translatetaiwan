@@ -3,7 +3,8 @@
  * Yang pertama di tiap sisi dipakai saat kalimat perlu diulang; sisanya padanan yang juga dianggap benar.
  * Tanda ~ berarti padanan yang hanya diterima di hasil,
  * tidak dicari di kalimat asal karena artinya bercabang.
- * Hanya kata yang artinya tidak bercabang. Awalan dan akhiran Indonesia dikenali sendiri.
+ * Hanya benda, sifat, dan waktu yang artinya tidak bercabang. Kata kerja
+ * sengaja tidak ada: "menarik napas" yang dipaksa memakai 拉 malah merusak terjemahan yang sudah benar. Awalan dan akhiran Indonesia dikenali sendiri.
  */
 export const KAMUS = `
 ayam=雞肉,雞
@@ -164,6 +165,8 @@ nanti siang,~siang ini,~siang=今天中午,~中午,~下午
 besok pagi,~pagi besok,~besok=明天早上,明早,~明天
 semalam,tadi malam=昨晚,昨,~晚上
 berikutnya,berikut,selanjutnya=下一,~下,~接下來,~後面
+dada=胸口,胸
+jari kaki=腳趾
 karpet=地毯
 cermin,kaca=鏡子,玻璃,鏡
 ac=冷氣,空調
@@ -491,86 +494,6 @@ rabu=星期三,週三,禮拜三
 kamis=星期四,週四,禮拜四
 jumat=星期五,週五,禮拜五
 sabtu=星期六,週六,禮拜六
-cuci=洗
-bilas=沖洗,沖,洗
-lap=擦
-potong=切,剪,扣,砍
-iris=切,~割
-kupas=剝,削,去皮
-rebus=煮,燙
-goreng=炸,炒,煎
-tumis=炒
-kukus=蒸
-bakar,panggang=烤
-masak,~makanan,~hidangan,~olah=煮,做菜,料理,做,燒,菜
-aduk=攪拌,攪,拌
-campur=混合,混,拌,加
-tuang=倒
-buka,~nyala,~hidup,~setir,~kemudi=打開,開
-tutup,~matikan,~padam,~tertutup=關,蓋,打烊
-angkat,~pindah,~bawa=抬,搬,拿,接,舉
-dorong=推
-tarik=拉,抽
-bawa,~ambil,~antar=帶,拿,搬,送,端
-ambil,~bawa,~jemput=拿,取,領,請,拍
-taruh,letak,~simpan,~tempat,~pasang,~masuk=放,擺
-simpan,~taruh,~letak=收,存,放,保存,留
-buang=丟掉,丟,倒,扔
-pindah,~bawa,~angkat=搬,移,換,轉
-susun,~rapi,~beres,~atur,~bersih=排,擺,疊,整理
-lipat=摺,折
-gantung=掛
-jemur=曬,晾
-pasang,~instal=裝,安裝,貼,裝上,設
-lepas=脫,拆,卸,取下,放開
-perbaiki,betul=修理,修,改
-periksa,cek,~lihat,~tinjau,~konfirmasi,~pastikan=檢查,確認,看,查
-hitung=算,數
-antar,~kirim,~bawa=送,帶,載,陪
-jemput=接
-kirim,~antar=寄,傳,送,發
-terima=收到,收,領,接受,接
-beli=買
-jual=賣
-bayar,~beli,~checkout=付錢,付,買單,結帳,繳,錢
-pesan,~reservasi,~booking,~order,~janji=點餐,點,訂,訊息,預約,預訂
-pinjam=借
-sewa=租
-kembali,~balik,~pulang,~ulang=回來,回,還,退,再
-pulang,~kembali,~balik,~ke rumah,~selesai=回家,回,下班
-datang,~tiba,~ke sini,~hadir,~sampai,~kemari,~mari=來,到
-pergi,~berangkat,~keluar,~jalan,~ke,~tinggal=去,走,出門,離開
-berangkat,~pergi,~jalan,~mulai=出發,開,走
-tiba,sampai=到達,到,抵達
-tunggu,~nanti,~antre=等
-ikut,~hadir,~gabung,~partisipasi,~bersama=跟,參加,一起,也
-bantu,tolong,~silakan,~mohon,~repot=幫忙,幫,請,~麻煩,協助
-ajar,~tunjuk=教,學
-belajar,~pelajar,~kuliah=學習,學,念書,讀書
-kerja,~tugas,~shift,~masuk=工作,上班,做
-tidur=睡覺,睡
-bangun=起床,醒,起來,蓋
-mandi=洗澡
-duduk=坐
-berdiri=站
-lari=跑
-jatuh,~hilang,~terpeleset=掉,跌倒,摔,跌
-tabrak=撞
-gigit=咬
-tulis,~isi=寫
-baca,~lihat=讀,看,念
-dengar=聽
-lihat,~nonton,~tonton,~tengok,~baca,~periksa=看,見
-bicara,~kata,~bilang,~ucap,~omong,~sampaikan,~beri tahu,~beritahu=說,講,談
-tanya=問
-jawab,~balas,~kembali=回答,回,答
-telat,terlambat=遲到,晚到,晚,遲,誤點,~來不及
-lupa=忘記,忘
-ingat,~jangan lupa=記得,記,想起
-mengerti,paham,~tahu,~ngerti,~maklum=懂,了解,明白,理解
-foto,~gambar,~potret=照片,拍照,拍,照,相
-nyala=開,亮,啟動,~運作
-jangan,~dilarang,~tidak,~larang,~tanpa,~hindari=不要,別,勿,不可,禁止,不准,不能
 `
 
 export interface Kata {

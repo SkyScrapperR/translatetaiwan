@@ -20,6 +20,8 @@ export interface State {
   baca: ReadingMode
   lajuSuara: number
   suaraOtomatis: boolean
+  /** auto: suara HP dulu, suara aplikasi kalau HP tidak punya atau gagal. */
+  suaraMandarin: 'auto' | 'hp' | 'aplikasi'
   pakaiMyMemory: boolean
   utamakanHp: boolean
   pantangan: Pantangan[]
@@ -38,6 +40,7 @@ export const DEFAULTS: State = {
   baca: 'indo',
   lajuSuara: 0.9,
   suaraOtomatis: true,
+  suaraMandarin: 'auto',
   pakaiMyMemory: true,
   utamakanHp: false,
   pantangan: [],

@@ -300,6 +300,65 @@ await uji('tempel dan bagikan dari aplikasi lain, arah bahasa ditebak sendiri', 
   await s.ctx.close()
 })
 
+await uji('HP tanpa suara Mandarin: suara aplikasi yang bicara, juga tanpa internet', async () => {
+  const s = await open()
+  await s.ctx.addInitScript(() => {
+    window.diputar = []
+    const asli = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      const x = this.buffer.getChannelData(0)
+      window.diputar.push({ detik: this.buffer.duration, kuat: Math.sqrt(x.reduce((n, v) => n + v * v, 0) / x.length) })
+      return asli.apply(this, a)
+    }
+    window.speechSynthesis.speak = (u) => u.text.trim() && window.diucapkan.push([u.lang, u.text])
+  })
+  await s.p.reload()
+  await s.p.evaluate(() => navigator.serviceWorker.ready)
+  await s.p.reload()
+  await s.ctx.setOffline(true)
+  await s.p.fill('textarea', 'Jangan pedas')
+  await s.p.keyboard.press('Enter')
+  await s.p.getByRole('button', { name: 'Dengar' }).click()
+  await s.p.waitForFunction(() => window.diputar.length === 1)
+  const [a] = await s.p.evaluate(() => window.diputar)
+  assert.ok(a.detik > 0.4 && a.detik < 2 && a.kuat > 0.02, JSON.stringify(a))
+  // Sekali suara HP ketahuan diam, ketukan berikutnya langsung memakai suara aplikasi.
+  const coba = await s.p.evaluate(() => window.diucapkan.length)
+  await s.p.getByRole('button', { name: 'Pelan' }).click()
+  await s.p.waitForFunction(() => window.diputar.length === 2)
+  const b = (await s.p.evaluate(() => window.diputar))[1]
+  assert.ok(b.detik > a.detik * 1.2)
+  assert.equal(await s.p.evaluate(() => window.diucapkan.length), coba)
+  assert.equal(await s.p.locator('.pesan.salah').count(), 0)
+  await s.ctx.close()
+})
+
+await uji('ngobrol: kalimat yang mencurigakan ditahan, maksud dia bisa dipastikan', async () => {
+  const s = await open()
+  await tab(s.p, 'Ngobrol')
+  const ketik = async (teks) => {
+    await s.p.locator('.sisi.saya').getByRole('button', { name: 'Ketik' }).click()
+    await s.p.locator('.sisi.saya input').fill(teks)
+    await s.p.keyboard.press('Enter')
+  }
+  // Mesin tiruan menjawab "jam delapan" untuk jam 8.50, jadi menitnya hilang.
+  await ketik('besok shuttle jam 8.50 ya')
+  await s.p.locator('.sisi.saya').getByText('Angka 50 tidak ketemu').waitFor()
+  assert.equal(await s.p.locator('.sisi.dia').getByText('明天的接駁車').count(), 0)
+  assert.equal(await s.p.evaluate(() => window.diucapkan.length), 0)
+  await s.p.screenshot({ path: 'e2e/shots/ngobrol-tahan.png' })
+  await s.p.getByRole('button', { name: 'Sudah benar, sampaikan' }).click()
+  await s.p.locator('.sisi.dia').getByText('明天的接駁車').waitFor()
+  await s.p.waitForFunction(() => window.diucapkan.length === 1)
+  // Ucapan dia: kartu untuk menanyakan apakah maksudnya sudah benar.
+  await s.p.getByRole('button', { name: '按一下說中文' }).click()
+  await s.p.locator('.sisi.saya').getByText('lima puluh tamu').waitFor()
+  await s.p.getByRole('button', { name: 'Tanya dia, benar begini?' }).click()
+  assert.match(await s.p.locator('.tunjuk .sr').textContent(), /您的意思是.*五十位客人.*對嗎/s)
+  await s.p.screenshot({ path: 'e2e/shots/pastikan.png' })
+  await s.ctx.close()
+})
+
 await uji('istilah sendiri: ditambah, ditolak kalau kolomnya salah, dihapus', async () => {
   const s = await open()
   await s.p.getByRole('button', { name: 'Pengaturan' }).click()

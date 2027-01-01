@@ -16,6 +16,7 @@ const MODES: [ReadingMode, string, string][] = [
   ['pinyin', 'Pinyin', 'qǐng wèn'],
   ['zhuyin', 'Zhuyin', 'ㄑㄧㄥˇ ㄨㄣˋ'],
 ]
+const SUARA = [['auto', 'Otomatis', 'Suara HP dulu'], ['hp', 'Suara HP', 'Logat Taiwan'], ['aplikasi', 'Suara aplikasi', 'Selalu tanpa internet']] as const
 const PAIRS: [Lang, Lang][] = [['id', 'zh'], ['zh', 'id'], ['en', 'zh'], ['zh', 'en']]
 
 /** Penerjemah bawaan Chrome, lebih kecil dari paket offline. Hanya tampil di HP yang memilikinya. */
@@ -149,7 +150,16 @@ export function Settings({ onClose }: { onClose(): void }) {
           <input type="range" min="0.6" max="1.2" step="0.05" value={s.lajuSuara} onChange={(e) => setState({ lajuSuara: +e.target.value })} />
         </label>
         <button type="button" className="kedua" onClick={() => { setMsg(''); speak('你好，很高興認識你', 'zh').catch((e) => setMsg(e.message)) }}>Tes suara Mandarin</button>
-        {!hasVoice('zh') && <p className="halus">Suara Mandarin belum terdeteksi. Di Android: Setelan, cari "teks ke ucapan", lalu unduh Mandarin (Taiwan).</p>}
+        <fieldset className="pilihan tegak">
+          <legend>Yang mengucapkan Mandarin</legend>
+          {SUARA.map(([k, nama, ket]) => (
+            <label key={k}>
+              <input type="radio" name="suara-mandarin" checked={s.suaraMandarin === k} onChange={() => setState({ suaraMandarin: k })} />
+              <span>{nama}<i>{ket}</i></span>
+            </label>
+          ))}
+        </fieldset>
+        {!hasVoice('zh') && s.suaraMandarin !== 'aplikasi' && <p className="halus">HP ini belum punya suara Mandarin{s.suaraMandarin === 'auto' ? ', jadi yang dipakai suara aplikasi' : ''}. Kalau mau logat Taiwan: buka Setelan Android, cari "teks ke ucapan", lalu unduh Mandarin (Taiwan).</p>}
         {!canListen() && <p className="halus">Input suara belum didukung browser ini. Pakai tombol mikrofon di keyboard.</p>}
         {msg && <p className="pesan salah" role="alert">{msg}</p>}
       </section>

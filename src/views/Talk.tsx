@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ArrowDownUp, Keyboard, Mic, SendHorizontal, Square, Trash2, Volume2, VolumeX } from 'lucide-react'
+import { ArrowDownUp, CircleHelp, Keyboard, Mic, SendHorizontal, Square, Trash2, TriangleAlert, Volume2, VolumeX } from 'lucide-react'
 import { Reading } from '../components/Sign'
-import { hangatkan, translate } from '../lib/engine'
+import type { ShowData } from '../components/Show'
+import { balikLokal, hangatkan, translate } from '../lib/engine'
+import { kalimatRagu, kartuPastikan, periksaRagu } from '../lib/ragu'
 import { listen, primeSpeech, speak, stopSpeaking, type Listening } from '../lib/speech'
 import { addHistory, setState, useStore } from '../lib/store'
 import { hangatkanSuara } from '../lib/suara-lokal'
@@ -13,6 +15,8 @@ export interface Message {
   source: string
   t?: Translation
   error?: string
+  /** Hasilnya mencurigakan, jadi belum diperlihatkan dan diucapkan ke lawan bicara. */
+  tahan?: boolean
 }
 type Who = Message['dari']
 
@@ -23,7 +27,7 @@ const KATA: Record<Lang, { mic: string; stop: string; ketik: string; kirim: stri
 }
 let nextId = 1
 
-function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, onError, balik }: {
+function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, onError, onKirim, onShow, balik }: {
   who: Who
   lang: Lang
   messages: Message[]
@@ -34,6 +38,8 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
   onMic(): void
   onSend(t: string): void
   onError(msg: string): void
+  onKirim(m: Message): void
+  onShow(d: ShowData): void
   balik: boolean
 }) {
   const k = KATA[lang]
@@ -50,14 +56,26 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
         {messages.length === 0 && !interim && <p className="kosong">{k.kosong}</p>}
         {messages.map((m) => {
           const own = m.dari === who
-          const body = own ? m.source : m.t?.text
+          const body = own ? m.source : m.tahan ? undefined : m.t?.text
+          const ragu = who === 'saya' && m.t ? kalimatRagu(periksaRagu(m.t)) : []
           return (
             <div key={m.id} className={own ? 'kata sendiri' : 'kata'}>
               {body ? <p>{body}</p> : <p className="kosong">{m.error ? m.error : k.tunggu + '…'}</p>}
               {own && m.error && <p className="gagal">{m.error}</p>}
               {/* Di sisi saya, kalimat Mandarin yang diucapkan HP ikut tampil supaya bisa ditiru. */}
               {who === 'saya' && own && m.t?.to === 'zh' && <Reading text={m.t.text} />}
-              {m.t && (
+              {who === 'saya' && own && m.t?.back && <p className="arti-balik"><span>Artinya balik</span> {m.t.back}</p>}
+              {ragu.map((r) => <p key={r} className="pesan awas"><TriangleAlert /> <span>{r}</span></p>)}
+              {who === 'saya' && m.tahan && (
+                <div className="tahan">
+                  <p>Belum disampaikan ke dia. Ucapkan lagi dengan kalimat lain, atau:</p>
+                  <button type="button" className="kedua" onClick={() => onKirim(m)}>Sudah benar, sampaikan</button>
+                </div>
+              )}
+              {who === 'saya' && !own && m.t?.back && (
+                <button type="button" className="teks tanya" onClick={() => onShow({ text: kartuPastikan(m.t!.back!), lang: 'zh', sumber: `Aku menangkapnya: ${m.t!.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
+              )}
+              {m.t && !m.tahan && (
                 <button type="button" className="ikon kecil" onClick={() => speak(m.t!.text, m.t!.to).catch((e) => onError(e.message))} aria-label={lang === 'zh' ? '播放' : 'Putar suara'}><Volume2 /></button>
               )}
             </div>
@@ -83,7 +101,7 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
   )
 }
 
-export function Talk({ messages, setMessages }: { messages: Message[]; setMessages: Dispatch<SetStateAction<Message[]>> }) {
+export function Talk({ messages, setMessages, onShow }: { messages: Message[]; setMessages: Dispatch<SetStateAction<Message[]>>; onShow(d: ShowData): void }) {
   const { suaraOtomatis } = useStore()
   const [saya, setSaya] = useState<Lang>('id')
   const dia: Lang = 'zh'
@@ -93,6 +111,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
   const [kabar, setKabar] = useState('')
   const [err, setErr] = useState<{ who: Who; msg: string } | null>(null)
   const mic = useRef<Listening | null>(null)
+  const balikan = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (!navigator.onLine) hangatkanSuara([saya, dia])
@@ -100,6 +119,7 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
 
   useEffect(() => () => {
     mic.current?.cancel()
+    balikan.current?.abort()
     stopSpeaking()
   }, [])
 
@@ -107,17 +127,31 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
     const from = who === 'saya' ? saya : dia
     const to = who === 'saya' ? dia : saya
     const id = nextId++
+    // Kalimat baru didahulukan daripada arti balik kalimat sebelumnya.
+    balikan.current?.abort()
+    const c = (balikan.current = new AbortController())
     setMessages((m) => [...m, { id, dari: who, source: text }])
     try {
       const t = await translate({ text, from, to, tone: 'umum' })
       addHistory(t)
       if (t.perluKunci) setErr({ who: 'saya', msg: 'Memakai mesin cadangan. Tempel kunci Groq di Pengaturan supaya memakai AI.' })
-      setMessages((m) => m.map((x) => (x.id === id ? { ...x, t } : x)))
-      if (suaraOtomatis) speak(t.text, to).catch((e) => setErr({ who: 'saya', msg: e.message }))
+      const tahan = who === 'saya' && kalimatRagu(periksaRagu(t)).length > 0
+      setMessages((m) => m.map((x) => (x.id === id ? { ...x, t, tahan } : x)))
+      if (suaraOtomatis && !tahan) speak(t.text, to).catch((e) => setErr({ who: 'saya', msg: e.message }))
+      if (!t.back && t.engine !== 'frasa') {
+        void balikLokal(t, c.signal).then((back) => {
+          if (back && !c.signal.aborted) setMessages((m) => m.map((x) => (x.id === id && x.t ? { ...x, t: { ...x.t, back } } : x)))
+        })
+      }
     } catch (e) {
       const error = e instanceof Error ? e.message : 'Gagal menerjemahkan.'
       setMessages((m) => m.map((x) => (x.id === id ? { ...x, error } : x)))
     }
+  }
+
+  function sampaikan(pesan: Message) {
+    setMessages((m) => m.map((x) => (x.id === pesan.id ? { ...x, tahan: false } : x)))
+    speak(pesan.t!.text, pesan.t!.to).catch((e) => setErr({ who: 'saya', msg: e.message }))
   }
 
   function toggleMic(who: Who) {
@@ -160,6 +194,8 @@ export function Talk({ messages, setMessages }: { messages: Message[]; setMessag
         void send(who, t)
       }}
       onError={(msg) => setErr({ who: 'saya', msg })}
+      onKirim={sampaikan}
+      onShow={onShow}
       balik={who === 'dia' && putar}
     />
   )

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
-import { kataHilang } from '../lib/cek'
-import { angkaJelas } from '../lib/bahasa-chat'
-import { missingNumbers } from '../lib/numbers'
+import { Check, CircleHelp, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
+import { kalimatRagu, kartuPastikan, periksaRagu, topikPenting } from '../lib/ragu'
 import { speak } from '../lib/speech'
 import { isSaved, toggleSaved, useStore } from '../lib/store'
 import { LANGS, type Engine, type Translation } from '../lib/types'
@@ -17,8 +15,6 @@ const MESIN: Record<Engine, string> = {
   hp: 'Diterjemahkan Chrome di HP, tanpa internet',
   mymemory: 'Diterjemahkan MyMemory, mesin cadangan. Cek artinya sebelum dipakai.',
 }
-
-const rupa = (n: number) => n.toLocaleString('id-ID')
 
 export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onSettings?(): void; bacaan?: string }) {
   const s = useStore()
@@ -42,8 +38,8 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
     }
   }
   const saved = isSaved(s, t)
-  const missing = t.engine === 'frasa' ? [] : missingNumbers(t.from === 'zh' ? angkaJelas(t.source) : t.source, t.text)
-  const kata = t.engine === 'frasa' ? [] : kataHilang(t.source, t.from, t.text, t.to)
+  const ragu = kalimatRagu(periksaRagu(t))
+  const penting = t.engine !== 'frasa' && topikPenting(t)
   return (
     <article className="hasil">
       <Sign text={t.text} lang={t.to} bacaan={bacaan} />
@@ -59,16 +55,9 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
         <button type="button" onClick={copy}>{copied ? <Check /> : <Copy />}<span>{copied ? 'Tersalin' : 'Salin'}</span></button>
       </div>
       {err && <p className="pesan salah" role="alert">{err}</p>}
-      {missing.length > 0 && (
-        <p className="pesan awas" role="alert">
-          <TriangleAlert /> <span>Angka {missing.map(rupa).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
-        </p>
-      )}
-      {kata.length > 0 && (
-        <p className="pesan awas" role="alert">
-          <TriangleAlert /> <span>Kata {kata.map((k) => `“${k}”`).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
-        </p>
-      )}
+      {ragu.map((r) => (
+        <p key={r} className="pesan awas" role="alert"><TriangleAlert /> <span>{r}</span></p>
+      ))}
       {t.perluKunci && (
         <p className="pesan awas">
           <span>{s.kunciGroq ? 'Ini dari mesin cadangan, karena kunci Groq-mu ditolak.' : 'Ini dari mesin cadangan. Tempel kunci Groq gratis sekali saja supaya memakai AI.'}</span>
@@ -81,6 +70,13 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
           {t.back}
         </p>
       )}
+      {t.back && t.from === 'zh' && (
+        <div className={penting ? 'pesan penting' : 'pastikan'}>
+          {penting && <span>Ini soal penting. Pastikan dulu ke orangnya sebelum kamu setuju atau bertindak.</span>}
+          <button type="button" className="teks" onClick={() => onShow({ text: kartuPastikan(t.back!), lang: 'zh', sumber: `Aku menangkapnya: ${t.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
+        </div>
+      )}
+      {t.back && t.from !== 'zh' && penting && !ragu.length && <p className="pesan penting"><span>Ini soal penting. Cocokkan dulu arti balik di atas dengan maksudmu sebelum ditunjukkan.</span></p>}
       {t.tip && <p className="tip">{t.tip}</p>}
       {t.to === 'zh' && !bacaan && <Ucap text={t.text} />}
       <div className="kaki">
