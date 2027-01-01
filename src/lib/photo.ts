@@ -39,7 +39,7 @@ export async function readPhoto(image: string, signal?: AbortSignal): Promise<Ph
   })
   if (res.status === 401) throw new TranslateError('pin', 'Mesin AI dikunci. Masukkan PIN di Pengaturan.')
   if (res.status === 429) throw new TranslateError('batas', 'Terlalu banyak foto dalam waktu singkat. Tunggu satu menit.')
-  if (res.status === 503 || res.status === 404) throw new TranslateError('gagal', 'Mesin AI belum aktif di server, jadi foto belum bisa dibaca. Sementara ini pakai Google Lens.')
+  if (res.status === 503 || res.status === 404) throw new TranslateError('gagal', 'Mesin AI belum aktif, jadi foto belum bisa dibaca. Sementara ini pakai Google Lens.')
   if (!res.ok) throw new TranslateError('gagal', 'Foto gagal dibaca. Coba foto lebih dekat dan terang.')
   return res.json()
 }

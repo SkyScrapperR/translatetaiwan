@@ -50,6 +50,11 @@ describe('urutan mesin', () => {
     const { translate } = await load()
     await expect(translate(req)).rejects.toMatchObject({ kode: 'pin' })
   })
+  it('PIN belum diisi: cadangan tetap jalan, tapi pengguna diberi tahu', async () => {
+    fetchMock.mockImplementation(async (u: string) => (u.startsWith('/api') ? json({}, 401) : json({ responseStatus: 200, responseData: { translatedText: '隨便' } })))
+    const { translate } = await load()
+    expect(await translate(req)).toMatchObject({ engine: 'mymemory', perluPin: true })
+  })
   it('tanpa internet: memakai hasil lama, lalu pesan jelas', async () => {
     nav.onLine = false
     const { translate, addHistory } = await load()

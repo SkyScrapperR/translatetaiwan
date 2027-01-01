@@ -56,6 +56,12 @@ describe('/api/translate', () => {
     expect(sent[1].response_format.type).toBe('json_schema')
     expect(sent[2].response_format.type).toBe('json_object')
   })
+  it('ditolak penyedia menjadi 503 supaya aplikasi langsung pindah mesin', async () => {
+    f.mockImplementation(async () => new Response(JSON.stringify({ error: { type: 'customer_verification_required' } }), { status: 403 }))
+    expect((await POST(ask(good))).status).toBe(503)
+    f.mockImplementationOnce(async () => new Response('{}', { status: 500 }))
+    expect((await POST(ask(good))).status).toBe(502)
+  })
   it('semua model gagal menjadi 502, bukan hasil kosong', async () => {
     f.mockImplementation(async () => reply('bukan json'))
     expect((await POST(ask(good))).status).toBe(502)

@@ -16,7 +16,7 @@ const MESIN: Record<Engine, string> = {
 
 const rupa = (n: number) => n.toLocaleString('id-ID')
 
-export function Result({ t, onShow, onReply, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; bacaan?: string }) {
+export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onSettings?(): void; bacaan?: string }) {
   const s = useStore()
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
@@ -57,6 +57,12 @@ export function Result({ t, onShow, onReply, bacaan }: { t: Translation; onShow(
       {missing.length > 0 && (
         <p className="pesan awas" role="alert">
           <TriangleAlert /> <span>Angka {missing.map(rupa).join(' dan ')} tidak ketemu di hasil. Cek dulu sebelum dipakai.</span>
+        </p>
+      )}
+      {t.perluPin && (
+        <p className="pesan awas">
+          <span>Ini dari mesin cadangan. Isi PIN sekali supaya memakai AI yang lebih bagus.</span>
+          {onSettings && <button type="button" className="teks" onClick={onSettings}>Isi PIN</button>}
         </p>
       )}
       {t.back && (

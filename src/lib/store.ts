@@ -79,7 +79,7 @@ export function useStore(): State {
 const same = (a: Translation, b: Translation) => a.source === b.source && a.from === b.from && a.to === b.to && a.text === b.text
 
 export function addHistory(t: Translation) {
-  setState((s) => ({ riwayat: [{ ...t, at: Date.now() }, ...s.riwayat.filter((r) => !same(r, t))].slice(0, MAX_RIWAYAT) }))
+  setState((s) => ({ riwayat: [{ ...t, perluPin: undefined, at: Date.now() }, ...s.riwayat.filter((r) => !same(r, t))].slice(0, MAX_RIWAYAT) }))
 }
 
 export function toggleSaved(t: Translation) {

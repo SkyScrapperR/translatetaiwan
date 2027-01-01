@@ -1,5 +1,5 @@
 import { askJson } from './_lib/ai.js'
-import { body, guard, json } from './_lib/guard.js'
+import { body, guard, json, respond } from './_lib/guard.js'
 
 const LANG = {
   id: 'Indonesian (everyday spoken register)',
@@ -66,5 +66,5 @@ export async function POST(request) {
         ? { translation: r.translation.trim(), back: String(r.back ?? '').trim(), tip: String(r.tip ?? '').trim() }
         : null,
   })
-  return out ? json(out) : json({ error: 'ai-gagal' }, 502)
+  return respond(out)
 }

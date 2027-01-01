@@ -20,6 +20,7 @@ export interface Request {
 export const MAX_CHARS = 1000
 // Kalau server bilang AI belum dipasang, jangan tanya lagi terus-menerus.
 let aiOffUntil = 0
+export const aiRejected = () => Date.now() < aiOffUntil
 
 export function aiHeaders(): Record<string, string> {
   const pin = getState().pin
@@ -71,7 +72,7 @@ export async function translate(r: Request): Promise<Translation> {
   let pinError: TranslateError | undefined
 
   const ai = async () => {
-    if (!online || Date.now() < aiOffUntil) return
+    if (!online || aiRejected()) return
     try {
       return done('ai', await viaAi({ ...r, text }))
     } catch (e) {
@@ -106,7 +107,7 @@ export async function translate(r: Request): Promise<Translation> {
   for (const step of s.utamakanHp ? [hp, ai, mm] : [ai, hp, mm]) {
     const out = await step()
     if (r.signal?.aborted) throw new DOMException('dibatalkan', 'AbortError')
-    if (out) return out
+    if (out) return pinError ? { ...out, perluPin: true } : out
   }
   const old = past()
   if (old) return old

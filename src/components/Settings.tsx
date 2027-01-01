@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { deviceState, deviceSupported, prepareDevice } from '../lib/device'
 import { canListen, hasVoice, speak } from '../lib/speech'
+import { aiRejected } from '../lib/engine'
 import { DEFAULTS, setState, useStore } from '../lib/store'
 import type { Lang, ReadingMode } from '../lib/types'
 import { Dialog } from './Dialog'
@@ -82,7 +83,7 @@ export function Settings({ onClose }: { onClose(): void }) {
       <section>
         <h3>Mesin terjemahan</h3>
         <p className="halus">
-          {ai === null ? 'Memeriksa AI…' : ai === 'gagal' ? 'AI tidak bisa dihubungi sekarang.' : ai.ai ? 'AI aktif di server.' : 'AI belum aktif di server. Lihat README untuk menyalakannya.'}
+          {ai === null ? 'Memeriksa AI…' : ai === 'gagal' ? 'AI tidak bisa dihubungi sekarang.' : ai.ai ? (aiRejected() ? 'AI terpasang, tapi sedang ditolak penyedianya. Lihat README bagian Menyalakan AI.' : 'AI terpasang di server.') : 'AI belum aktif di server. Lihat README untuk menyalakannya.'}
         </p>
         {((typeof ai === 'object' && ai?.pin) || s.pin) && (
           <label className="isian">PIN mesin AI

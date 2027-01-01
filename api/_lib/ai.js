@@ -11,7 +11,9 @@ export function providers(request, env = process.env) {
     out.push({
       url: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai',
       key: env.GEMINI_API_KEY,
-      models: list(env.GEMINI_MODELS, ['gemini-flash-lite-latest', 'gemini-flash-latest']),
+      // Model ini suka berpikir panjang; untuk menerjemahkan, jawaban cepat lebih berguna.
+      extra: { reasoning_effort: 'minimal' },
+      models: list(env.GEMINI_MODELS, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']),
     })
   }
   const gateway = env.AI_GATEWAY_API_KEY || request.headers.get('x-vercel-oidc-token') || env.VERCEL_OIDC_TOKEN
@@ -37,12 +39,16 @@ export function parseJson(text) {
   }
 }
 
+/** Semua penyedia menolak akun ini (kartu, kredit, atau kunci), jadi mencoba lagi percuma. */
+export const DENIED = Symbol('ditolak')
+
 /**
  * Mencoba tiap model berurutan sampai ada jawaban yang lolos `check`.
- * Mengembalikan null kalau semuanya gagal.
+ * Mengembalikan null kalau semuanya gagal, atau DENIED kalau semuanya ditolak penyedia.
  */
 export async function askJson(request, { system, content, schema, name, maxTokens, check, perTry = 12_000, total = 24_000 }) {
   const deadline = Date.now() + total
+  let denied = true
   for (const p of providers(request)) {
     for (const model of p.models) {
       for (const strict of [true, false]) {
@@ -60,14 +66,17 @@ export async function askJson(request, { system, content, schema, name, maxToken
                 { role: 'system', content: system },
                 { role: 'user', content },
               ],
+              ...(strict ? p.extra : {}),
               response_format: strict ? { type: 'json_schema', json_schema: { name, strict: true, schema } } : { type: 'json_object' },
             }),
             signal: AbortSignal.timeout(Math.min(perTry, left)),
           })
         } catch (e) {
           console.warn('ai', model, e?.name)
+          denied = false
           break
         }
+        if (![401, 402, 403].includes(res.status)) denied = false
         if (res.ok) {
           const d = await res.json().catch(() => null)
           const out = check(parseJson(d?.choices?.[0]?.message?.content))
@@ -82,5 +91,5 @@ export async function askJson(request, { system, content, schema, name, maxToken
       }
     }
   }
-  return null
+  return denied ? DENIED : null
 }

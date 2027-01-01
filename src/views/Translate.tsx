@@ -227,7 +227,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
             {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Buka pengaturan</button>}
           </div>
         )}
-        {result && <Result t={result} onShow={onShow} onReply={reply} />}
+        {result && <Result t={result} onShow={onShow} onReply={reply} onSettings={onSettings} />}
         {list.length > 0 && (
           <section className="riwayat">
             <h2>Terakhir diterjemahkan</h2>

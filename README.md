@@ -27,12 +27,18 @@ Dicoba berurutan sampai ada yang menjawab:
 
 Tanpa sinyal, aplikasi tetap terbuka. Frasa, simpanan, riwayat, kartu, dan nomor darurat bisa dipakai. Foto dan kalimat baru butuh internet, kecuali penerjemah bawaan HP sudah diunduh.
 
-## Menyalakan di Vercel
+## Memasang di Vercel
 
-1. Di Vercel, pilih **Add New Project** lalu impor repo ini. Tidak perlu mengisi apa pun.
-2. AI jalan lewat [AI Gateway](https://vercel.com/docs/ai-gateway/pricing) memakai token proyek, jadi tidak ada kunci yang disimpan. Akun gratis mendapat kredit 5 dolar per bulan untuk model yang termasuk paket gratis.
-3. Disarankan: isi `APP_PIN` di **Settings, Environment Variables**, lalu deploy ulang. Masukkan PIN yang sama di Pengaturan aplikasi. Tanpa PIN, siapa pun yang tahu alamatnya bisa menghabiskan jatah AI.
-4. Kalau semua model bawaan ditolak paket gratis, isi `GEMINI_API_KEY` dari [Google AI Studio](https://aistudio.google.com/apikey), atau ganti urutannya lewat `AI_MODELS`.
+Impor repo ini lewat **Add New Project**. Tidak ada yang wajib diisi. Disarankan mengisi `APP_PIN` di **Settings, Environment Variables**, lalu memasukkan PIN yang sama di Pengaturan aplikasi. Tanpa PIN, siapa pun yang tahu alamatnya bisa menghabiskan jatah AI.
+
+## Menyalakan AI
+
+Pilih salah satu. Setelah mengubah variabel, deploy ulang supaya berlaku.
+
+- **Kunci Google Gemini.** Buat di [Google AI Studio](https://aistudio.google.com/apikey), lalu simpan di Vercel sebagai `GEMINI_API_KEY`. Ada paket gratisnya. Google memakai data paket gratis untuk memperbaiki produknya, jadi jangan kirim dokumen rahasia.
+- **Vercel AI Gateway.** Tidak perlu kunci, dan akun gratis mendapat [kredit 5 dolar per bulan](https://vercel.com/docs/ai-gateway/pricing), tetapi Vercel meminta kartu kredit terdaftar lebih dulu.
+
+Kalau ditolak, alasannya tertulis di log fungsi Vercel. Selama AI mati, kalimat bebas memakai mesin cadangan dan fitur Foto tidak jalan.
 
 Mikrofon dan kamera hanya jalan di alamat `https` atau `localhost`.
 
@@ -52,7 +58,7 @@ Variabel yang tersedia ada di `.env.example`.
 ## Privasi
 
 - Riwayat, simpanan, dan kartu hanya ada di browser kamu.
-- Teks dan foto dikirim ke penyedia model AI saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
+- Teks dan foto dikirim ke penyedia model AI (Google atau lewat Vercel) saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
 - Input suara memakai layanan browser, yang bisa mengirim rekaman ke Google atau Apple.
 - Tutupi nomor paspor, rekening, atau ARC sebelum memotret dokumen.
 

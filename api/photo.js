@@ -1,5 +1,5 @@
 import { askJson } from './_lib/ai.js'
-import { body, guard, json } from './_lib/guard.js'
+import { body, guard, json, respond } from './_lib/guard.js'
 
 const KINDS = ['menu', 'label', 'papan', 'dokumen', 'chat', 'lain']
 const AVOID = ['babi', 'sapi', 'seafood', 'kacang', 'susu', 'telur', 'alkohol', 'semua daging']
@@ -84,5 +84,5 @@ export async function POST(request) {
     total: 48_000,
     check: clean,
   })
-  return out ? json(out) : json({ error: 'ai-gagal' }, 502)
+  return respond(out)
 }

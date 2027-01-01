@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { providers } from './ai.js'
+import { DENIED, providers } from './ai.js'
 
 const hits = new Map()
 
@@ -39,6 +39,12 @@ export function guard(request, { max, bucket, env = process.env }) {
   if (env.APP_PIN && !samePin(request.headers.get('x-app-pin') ?? '', env.APP_PIN)) return json({ error: 'pin' }, 401)
   if (!providers(request, env).length) return json({ error: 'ai-belum-aktif' }, 503)
   return null
+}
+
+/** Hasil model menjadi jawaban HTTP. 503 berarti aplikasi sebaiknya langsung memakai mesin lain. */
+export function respond(out) {
+  if (out === DENIED) return json({ error: 'ai-ditolak' }, 503)
+  return out ? json(out) : json({ error: 'ai-gagal' }, 502)
 }
 
 export async function body(request, maxBytes) {
