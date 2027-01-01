@@ -1,0 +1,84 @@
+# Translate Taiwan
+
+Penerjemah Indonesia, English, dan Mandarin Taiwan (aksara Tradisional) untuk bekerja di F&B dan penginapan, tinggal di mess, dan jalan-jalan di Taiwan. Bentuknya aplikasi web yang bisa dipasang ke layar utama HP Android maupun iPhone.
+
+## Isinya
+
+| Tab | Kegunaan |
+|---|---|
+| **Terjemah** | Ketik atau bicara. Pilih bicara ke siapa (siapa saja, tamu, atasan, teman) supaya sopannya pas. Ada arti balik untuk mengecek maksud, peringatan kalau ada angka yang hilang, suara normal dan pelan, serta kartu layar penuh untuk ditunjukkan. |
+| **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan. |
+| **Foto** | Baca menu, label, papan jalan, jadwal shift, slip gaji, atau tangkapan layar chat. Menu bisa dipilih lalu jadi kartu pesanan berbahasa Mandarin. Pantangan seperti babi atau sapi ditandai. |
+| **Frasa** | 279 frasa tiga bahasa, termasuk yang sering *didengar* dari tamu, atasan, dan kasir. Ada sapaan Hokkien, Hakka, dan Atayal. |
+| **Saku** | Nomor darurat, kartu alamat untuk sopir, kurs NT$ ke rupiah, cara baca angka, dan pengubah tahun Minguo di kemasan makanan. |
+
+### Cara baca yang dibuat untuk orang Indonesia
+
+Setiap aksara punya bacaan di bawahnya: ejaan kira-kira ala Indonesia, pinyin, atau zhuyin. Garis emas di atasnya menggambar tinggi rendah nada. Bacaannya mengikuti ucapan Taiwan, misalnya 垃圾 `lè sè`, 星期 `xīng qí`, dan 微波 `wéi bō`.
+
+## Mesin terjemahan
+
+Dicoba berurutan sampai ada yang menjawab:
+
+1. **Frasa siap pakai.** Seketika dan tanpa internet.
+2. **AI** lewat `/api/translate`. Paling luwes, mengerti bahasa santai dan salah ketik.
+3. **Penerjemah bawaan HP** (Chrome Translator API). Tanpa internet setelah paketnya diunduh dari Pengaturan. Android mulai Chrome 161 di HP yang mendukung; iPhone belum ada.
+4. **MyMemory.** Cadangan gratis, sekitar 5.000 karakter per hari. Bisa dimatikan di Pengaturan.
+
+Tanpa sinyal, aplikasi tetap terbuka. Frasa, simpanan, riwayat, kartu, dan nomor darurat bisa dipakai. Foto dan kalimat baru butuh internet, kecuali penerjemah bawaan HP sudah diunduh.
+
+## Menyalakan di Vercel
+
+1. Di Vercel, pilih **Add New Project** lalu impor repo ini. Tidak perlu mengisi apa pun.
+2. AI jalan lewat [AI Gateway](https://vercel.com/docs/ai-gateway/pricing) memakai token proyek, jadi tidak ada kunci yang disimpan. Akun gratis mendapat kredit 5 dolar per bulan untuk model yang termasuk paket gratis.
+3. Disarankan: isi `APP_PIN` di **Settings, Environment Variables**, lalu deploy ulang. Masukkan PIN yang sama di Pengaturan aplikasi. Tanpa PIN, siapa pun yang tahu alamatnya bisa menghabiskan jatah AI.
+4. Kalau semua model bawaan ditolak paket gratis, isi `GEMINI_API_KEY` dari [Google AI Studio](https://aistudio.google.com/apikey), atau ganti urutannya lewat `AI_MODELS`.
+
+Mikrofon dan kamera hanya jalan di alamat `https` atau `localhost`.
+
+## Menjalankan di laptop
+
+Butuh Node.js 22 ke atas.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # tes logika dan server
+npm run build && npm run e2e   # tes alur di Chrome
+```
+
+Variabel yang tersedia ada di `.env.example`.
+
+## Privasi
+
+- Riwayat, simpanan, dan kartu hanya ada di browser kamu.
+- Teks dan foto dikirim ke penyedia model AI saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
+- Input suara memakai layanan browser, yang bisa mengirim rekaman ke Google atau Apple.
+- Tutupi nomor paspor, rekening, atau ARC sebelum memotret dokumen.
+
+## Batas yang perlu diketahui
+
+- Terjemahan mesin bisa salah. Untuk gaji, kontrak, obat, dan alergi, tanyakan lagi ke orangnya. Hotline 1955 punya penerjemah bahasa Indonesia, gratis 24 jam.
+- Tanda pantangan di menu adalah tebakan dari nama masakan.
+- Frasa ditulis dan diperiksa dengan bantuan AI dan tes otomatis, belum oleh penutur asli. Ejaan Hakka dan Atayal bisa berbeda antar daerah.
+
+## Susunan kode
+
+```
+api/          fungsi server: terjemahan, foto, status
+src/data/     buku frasa, kartu alamat, nomor darurat
+src/lib/      cara baca, angka, pencocokan frasa, mesin, suara
+src/views/    lima tab
+tests/ e2e/   tes
+```
+
+Menambah frasa cukup satu baris di `src/data/phrases.ts`; cara bacanya dibuat otomatis.
+
+## Sumber
+
+- [Chrome Translator API](https://developer.chrome.com/docs/ai/translator-api) dan [AI Gateway OIDC](https://vercel.com/docs/ai-gateway/authentication-and-byok/oidc)
+- [Hotline 1955, Kementerian Ketenagakerjaan Taiwan](https://english.mol.gov.tw/homeinfo/6458/6556) dan [hotline 1990, Imigrasi Taiwan](https://www.immigration.gov.tw/media/80258/hotline-1110420.pdf)
+- [Alamat Sheipa Leisure Farm, 工商時報](https://www.ctee.com.tw/news/20260717701963-431207)
+- Kurs: [Rates By Exchange Rate API](https://www.exchangerate-api.com)
+
+Pustaka: React, pinyin-pro, opencc-js, Lucide. Huruf Overpass berlisensi OFL (`src/fonts/OFL.txt`).

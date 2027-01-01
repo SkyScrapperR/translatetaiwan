@@ -1,0 +1,21 @@
+export type Lang = 'id' | 'zh' | 'en'
+export type Tone = 'umum' | 'tamu' | 'atasan' | 'teman'
+export type Engine = 'frasa' | 'ai' | 'hp' | 'mymemory'
+export type ReadingMode = 'indo' | 'pinyin' | 'zhuyin'
+
+export interface Translation {
+  text: string
+  source: string
+  from: Lang
+  to: Lang
+  engine: Engine
+  /** Terjemahan balik supaya pengguna bisa mengecek maksudnya sebelum ditunjukkan. */
+  back?: string
+  tip?: string
+}
+
+export const LANGS: Record<Lang, { nama: string; asli: string; html: string; suara: string; device: string }> = {
+  id: { nama: 'Indonesia', asli: 'Indonesia', html: 'id', suara: 'id-ID', device: 'id' },
+  zh: { nama: 'Mandarin', asli: '中文', html: 'zh-Hant-TW', suara: 'zh-TW', device: 'zh-Hant' },
+  en: { nama: 'English', asli: 'English', html: 'en', suara: 'en-US', device: 'en' },
+}

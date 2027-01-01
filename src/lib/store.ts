@@ -1,0 +1,91 @@
+import { useSyncExternalStore } from 'react'
+import type { ReadingMode, Translation } from './types'
+
+export type Pantangan = 'babi' | 'sapi' | 'seafood' | 'kacang' | 'susu' | 'telur' | 'alkohol' | 'semua daging'
+
+export interface PlaceCard {
+  key: string
+  nama: string
+  zh: string
+  alamat: string
+  telp?: string
+}
+
+export interface Saved extends Translation {
+  at: number
+}
+
+export interface State {
+  baca: ReadingMode
+  lajuSuara: number
+  suaraOtomatis: boolean
+  pakaiMyMemory: boolean
+  utamakanHp: boolean
+  pantangan: Pantangan[]
+  riwayat: Saved[]
+  simpanan: Saved[]
+  kartu: PlaceCard[]
+  kurs: { rate: number; at: number } | null
+  pin: string
+}
+
+export const DEFAULTS: State = {
+  baca: 'indo',
+  lajuSuara: 0.9,
+  suaraOtomatis: true,
+  pakaiMyMemory: true,
+  utamakanHp: false,
+  pantangan: [],
+  riwayat: [],
+  simpanan: [],
+  kartu: [],
+  kurs: null,
+  pin: '',
+}
+
+const KEY = 'translatetaiwan'
+const MAX_RIWAYAT = 200
+
+function load(): State {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return { ...DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+let state = typeof localStorage === 'undefined' ? { ...DEFAULTS } : load()
+const listeners = new Set<() => void>()
+
+export function getState() {
+  return state
+}
+
+export function setState(patch: Partial<State> | ((s: State) => Partial<State>)) {
+  state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    // Penyimpanan penuh atau diblokir: aplikasi tetap jalan, hanya tidak diingat.
+  }
+  listeners.forEach((l) => l())
+}
+
+export function useStore(): State {
+  return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), getState)
+}
+
+const same = (a: Translation, b: Translation) => a.source === b.source && a.from === b.from && a.to === b.to && a.text === b.text
+
+export function addHistory(t: Translation) {
+  setState((s) => ({ riwayat: [{ ...t, at: Date.now() }, ...s.riwayat.filter((r) => !same(r, t))].slice(0, MAX_RIWAYAT) }))
+}
+
+export function toggleSaved(t: Translation) {
+  setState((s) => ({
+    simpanan: s.simpanan.some((r) => same(r, t)) ? s.simpanan.filter((r) => !same(r, t)) : [{ ...t, at: Date.now() }, ...s.simpanan],
+  }))
+}
+
+export const isSaved = (s: State, t: Translation) => s.simpanan.some((r) => same(r, t))

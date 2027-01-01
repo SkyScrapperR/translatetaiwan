@@ -1,0 +1,248 @@
+/** Uji alur nyata di Chrome: `npm run build && npm run e2e`. CHROME bisa menunjuk lokasi browser. */
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { chromium } from 'playwright-core'
+import { mockAi } from './mock-ai.mjs'
+
+Object.assign(process.env, { AI_GATEWAY_API_KEY: 'uji', AI_GATEWAY_BASE_URL: 'http://127.0.0.1:4411', PORT: '4410' })
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+const ai = await mockAi(4411)
+const { server } = await import('../scripts/serve.mjs')
+const URL_ = 'http://localhost:4410/'
+const executablePath = process.env.CHROME ?? ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync)
+const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] })
+const problems = []
+
+async function open(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'id-ID', ...opts })
+  await ctx.route(/mymemory|er-api/, (r) =>
+    r.request().url().includes('er-api')
+      ? r.fulfill({ json: { rates: { IDR: 557.6 }, time_last_update_unix: 1798761751 }, headers: { 'access-control-allow-origin': '*' } })
+      : r.fulfill({ json: { responseStatus: 429, responseData: { translatedText: 'MYMEMORY WARNING' } }, headers: { 'access-control-allow-origin': '*' } }),
+  )
+  // Mikrofon dan suara tiruan: yang diuji adalah alurnya, bukan perangkat kerasnya.
+  await ctx.addInitScript(() => {
+    window.diucapkan = []
+    window.ucapan = { 'id-ID': 'Nasinya masih ada? Saya mau dua porsi', 'zh-TW': '明天下午兩點會有五十個客人來，你可以早點來幫忙嗎？' }
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() {
+        setTimeout(() => {
+          const r = [{ transcript: window.ucapan[this.lang] }]
+          r.isFinal = true
+          this.onresult({ results: [r] })
+          setTimeout(() => this.onend(), 50)
+        }, 50)
+      }
+      stop() {}
+      abort() {}
+    }
+    const s = window.speechSynthesis
+    s.speak = (u) => {
+      if (u.text.trim()) window.diucapkan.push([u.lang, u.text])
+      setTimeout(() => (u.onstart?.(), u.onend?.()), 5)
+    }
+  })
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => problems.push(e.message))
+  p.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET|Failed to load resource/.test(m.text()) && problems.push(m.text()))
+  await p.goto(URL_)
+  return { ctx, p }
+}
+const tab = (p, nama) => p.locator('nav').getByText(nama, { exact: true }).click()
+let n = 0
+async function uji(nama, fn) {
+  await fn()
+  console.log(`ok ${++n} ${nama}`)
+}
+
+const { ctx, p } = await open()
+
+await uji('menerjemahkan dengan AI, menampilkan arti balik dan cara baca', async () => {
+  await p.fill('textarea', 'Nasinya masih ada? Saya mau dua porsi')
+  await p.getByRole('button', { name: 'Terjemahkan' }).click()
+  await p.waitForSelector('.hasil')
+  await p.waitForSelector('.bunyi')
+  const t = await p.locator('.hasil').innerText()
+  assert.match(t, /Apakah masih ada nasi/)
+  assert.equal(await p.locator('.hasil .papan .bunyi').first().innerText(), 'ching')
+  await p.getByRole('button', { name: 'Dengar' }).click()
+  assert.deepEqual(await p.evaluate(() => window.diucapkan.at(-1)), ['zh-TW', '請問還有飯嗎？我想要兩份。'])
+})
+
+await uji('memperingatkan angka yang hilang', async () => {
+  await p.fill('textarea', 'besok shuttle jam 8.50 ya')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.pesan.awas')
+  assert.match(await p.locator('.pesan.awas').innerText(), /Angka 50/)
+})
+
+await uji('gaji dengan titik ribuan tidak memicu peringatan palsu', async () => {
+  await p.fill('textarea', 'Gaji saya 28.500 kenapa cuma masuk 25.000?')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.hasil')
+  assert.equal(await p.locator('.pesan.awas').count(), 0)
+})
+
+await uji('bicara lewat mikrofon, lalu giliran lawan bicara', async () => {
+  await p.getByRole('button', { name: 'Kosongkan teks' }).click()
+  await p.getByRole('button', { name: 'Bicara Indonesia' }).click()
+  await p.getByText('Giliran dia menjawab').click()
+  await p.waitForFunction(() => document.querySelector('.hasil .besar')?.textContent?.startsWith('Besok jam dua'))
+  assert.equal(await p.getByLabel('Dari bahasa').inputValue(), 'zh')
+})
+
+await uji('saran frasa muncul saat mengetik, tanpa AI', async () => {
+  await p.getByLabel('Dari bahasa').selectOption('id')
+  await p.fill('textarea', 'gak pedes')
+  await p.locator('.saran').getByText('不要辣').click()
+  assert.match(await p.locator('.hasil').innerText(), /Frasa siap pakai/)
+})
+
+await uji('layar penuh bisa dibalik dan ditutup dengan Escape', async () => {
+  await p.getByRole('button', { name: 'Tunjukkan' }).click()
+  await p.getByRole('button', { name: 'Balik layar' }).click()
+  assert.ok(await p.locator('.tunjuk-isi.balik').count())
+  await p.keyboard.press('Escape')
+  assert.equal(await p.locator('.tunjuk').count(), 0)
+})
+
+await uji('ngobrol dua arah dan hasilnya diucapkan', async () => {
+  await tab(p, 'Ngobrol')
+  await p.getByRole('button', { name: 'Ketuk lalu bicara' }).click()
+  await p.locator('.sisi.dia').getByText('請問還有飯嗎').waitFor()
+  await p.getByRole('button', { name: '按一下說中文' }).click()
+  await p.locator('.sisi.saya').getByText('Besok jam dua siang').waitFor()
+  assert.equal((await p.evaluate(() => window.diucapkan.at(-1)))[0], 'id-ID')
+  const box = await p.locator('.sisi.saya .mic-lebar').boundingBox()
+  const nav = await p.locator('nav').boundingBox()
+  assert.ok(box.y + box.height <= nav.y, 'tombol mikrofon tidak boleh tertutup menu bawah')
+})
+
+await uji('foto menu: pantangan, pilih, kartu pesanan', async () => {
+  await tab(p, 'Foto')
+  await p.locator('input[type=file]').nth(1).setInputFiles('public/icon-512.png')
+  await p.waitForSelector('.bacafoto')
+  assert.equal(await p.locator('.kena').count(), 0)
+  await p.getByLabel('Babi', { exact: true }).check()
+  assert.deepEqual(await p.locator('.kena').allInnerTexts(), ['Ada babi', 'Mungkin ada babi'])
+  const plus = p.getByRole('button', { name: 'Tambah Telur orak-arik tomat' })
+  await plus.evaluate((e) => e.scrollIntoView())
+  await plus.click()
+  await plus.click()
+  assert.match(await p.locator('.pesanan').innerText(), /2 porsi NT\$160/)
+  await p.getByText('Bawa pulang').click()
+  await p.getByRole('button', { name: 'Tunjukkan pesanan' }).click()
+  const order = await p.locator('.tunjuk .sr').textContent()
+  assert.equal(order, '你好，我要點餐，外帶：\n番茄炒蛋 × 2\n我不吃豬肉，如果有請告訴我。\n謝謝！')
+  await p.locator('.tunjuk').getByText('Tutup').click()
+})
+
+await uji('frasa: cari, buka, simpan', async () => {
+  await tab(p, 'Frasa')
+  await p.getByLabel('Cari frasa').fill('lembur')
+  assert.ok((await p.locator('.daftar li').count()) >= 3)
+  await p.locator('.daftar').getByText('加班費怎麼算？').click()
+  await p.getByRole('button', { name: 'Simpan' }).click()
+  await p.getByRole('button', { name: 'Tutup' }).click()
+  await p.getByLabel('Cari frasa').fill('')
+  await p.getByText('Simpananku').first().click()
+  await p.locator('.daftar').getByText('加班費怎麼算？').waitFor()
+})
+
+await uji('saku: kurs, tahun Minguo, kartu alamat sendiri', async () => {
+  await tab(p, 'Saku')
+  await p.getByText('Rp83.640').waitFor()
+  await p.getByLabel('Tanggal di kemasan').fill('116.03.25')
+  await p.getByText('25 Maret 2027', { exact: true }).waitFor()
+  await p.getByRole('button', { name: 'Tambah kartu' }).click()
+  await p.getByLabel('Nama untuk kamu sendiri').fill('Rumah teman')
+  await p.getByLabel('Nama tempat dalam Mandarin').fill('朋友家')
+  await p.getByLabel('Alamat dalam Mandarin').fill('新竹市東區光復路1號')
+  await p.getByRole('button', { name: 'Simpan kartu' }).click()
+  await p.getByText('Rumah teman').click()
+  assert.match(await p.locator('.tunjuk .sr').textContent(), /請載我到：\n朋友家/)
+  await p.keyboard.press('Escape')
+  assert.equal(await p.getByRole('link', { name: /1955/ }).getAttribute('href'), 'tel:1955')
+})
+
+await uji('tanpa internet: aplikasi terbuka lagi, frasa dan simpanan tetap ada', async () => {
+  await p.evaluate(() => navigator.serviceWorker.ready)
+  await p.waitForFunction(async () => (await caches.keys()).length === 1)
+  await ctx.setOffline(true)
+  await p.goto(URL_ + '#terjemah')
+  await p.reload()
+  await p.getByText('Tanpa internet').waitFor()
+  await p.fill('textarea', 'Ini cara pakainya bagaimana?')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.hasil .bunyi')
+  assert.match(await p.locator('.hasil .sr').first().textContent(), /這個要怎麼用/)
+  await p.fill('textarea', 'kalimat yang belum pernah dipakai sama sekali')
+  await p.keyboard.press('Enter')
+  assert.match(await p.locator('.pesan.salah').innerText(), /Tidak ada internet/)
+  assert.ok(await p.evaluate(() => document.fonts.check('16px Overpass')))
+  await ctx.setOffline(false)
+})
+await ctx.close()
+
+await uji('tidak ada yang keluar layar dari 320 sampai 1280 px', async () => {
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    const s = await open({ viewport: { width, height: 740 }, isMobile: width < 700 })
+    await s.p.fill('textarea', 'Gaji saya 28.500 kenapa cuma masuk 25.000?')
+    await s.p.keyboard.press('Enter')
+    await s.p.waitForSelector('.hasil')
+    for (const t of ['Terjemah', 'Ngobrol', 'Foto', 'Frasa', 'Saku']) {
+      await tab(s.p, t)
+      await s.p.waitForTimeout(120)
+      const over = (await s.p.evaluate(() => document.documentElement.scrollWidth)) - width
+      assert.ok(over <= 0, `${t} ${width}px lebih ${over}px`)
+    }
+    await s.ctx.close()
+  }
+})
+
+await uji('aksesibilitas WCAG 2.1 AA di semua layar, terang dan gelap', async () => {
+  for (const colorScheme of ['light', 'dark']) {
+    const s = await open({ colorScheme })
+    const check = async (di) => {
+      await s.p.waitForTimeout(150)
+      await s.p.evaluate(axe)
+      const r = await s.p.evaluate(() => window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }))
+      assert.deepEqual(r.violations.map((v) => `${di} ${colorScheme}: ${v.id} ${v.nodes[0].target} ${v.nodes[0].failureSummary}`), [])
+    }
+    await s.p.evaluate(() => {})
+    await check('kosong')
+    await s.p.fill('textarea', 'besok shuttle jam 8.50 ya')
+    await s.p.keyboard.press('Enter')
+    await s.p.waitForSelector('.hasil')
+    await check('hasil')
+    await s.p.getByRole('button', { name: 'Tunjukkan' }).click()
+    await check('tunjukkan')
+    await s.p.keyboard.press('Escape')
+    await tab(s.p, 'Ngobrol')
+    await s.p.getByRole('button', { name: 'Ketuk lalu bicara' }).click()
+    await s.p.locator('.sisi.dia').getByText('請問還有飯嗎').waitFor()
+    await check('ngobrol')
+    await tab(s.p, 'Foto')
+    await s.p.getByLabel('Babi', { exact: true }).check()
+    await s.p.locator('input[type=file]').nth(1).setInputFiles('public/icon-512.png')
+    await s.p.waitForSelector('.bacafoto')
+    await check('foto')
+    await tab(s.p, 'Frasa')
+    await check('frasa')
+    await s.p.locator('.daftar li button').first().click()
+    await check('lembar frasa')
+    await s.p.keyboard.press('Escape')
+    await tab(s.p, 'Saku')
+    await check('saku')
+    await s.p.getByRole('button', { name: 'Pengaturan' }).click()
+    await check('pengaturan')
+    await s.ctx.close()
+  }
+})
+
+await uji('tidak ada galat di konsol', async () => assert.deepEqual(problems, []))
+
+await browser.close()
+server.close()
+ai.close()

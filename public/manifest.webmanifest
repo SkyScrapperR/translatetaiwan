@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Translate Taiwan",
+  "short_name": "Translate TW",
+  "description": "Penerjemah Indonesia, English, dan Mandarin Taiwan untuk kerja dan jalan-jalan.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#dfe7ec",
+  "theme_color": "#2b3a8f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Ngobrol", "url": "/#ngobrol" },
+    { "name": "Baca foto", "url": "/#foto" },
+    { "name": "Nomor darurat", "url": "/#saku" }
+  ]
+}
