@@ -14,6 +14,7 @@ describe('bahasa chat sebelum diterjemahkan', () => {
     expect(bakukan('Kok lama sih?')).toBe('Kenapa lama?')
     expect(bakukan('Besok aku masuk jam 6, klo ujan di dalem?')).toBe('Besok aku masuk kerja jam 6, kalau hujan di dalam?')
     expect(bakukan('Tamu masuk jam 3. ')).toBe('Tamu masuk jam 3.')
+    expect(bakukan('Aku masuk jam 6, tamunya jam 7')).toBe('Aku masuk kerja jam 6, tamunya jam 7')
     expect(bakukan('gatau naronya dmn')).toBe('tidak tahu menaruhnya di mana')
   })
   it('tidak merusak kata yang mirip', () => {

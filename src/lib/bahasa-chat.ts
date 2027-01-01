@@ -197,7 +197,7 @@ export function bakukan(id: string): string {
     })
     .replace(/ {2,}/g, ' ')
     // "Besok aku masuk jam 6" berarti mulai kerja, kecuali yang dibicarakan tamu.
-    .replace(/(?<!\p{L})masuk(?= (?:jam|pukul|besok|lusa|hari|kalau)(?!\p{L}))/giu, (w, _: number, k: string) => (/tamu|kamar|check|gaji|uang/i.test(k) ? w : 'masuk kerja'))
+    .replace(/(?<!\p{L})masuk(?= (?:jam|pukul|besok|lusa|hari|kalau)(?!\p{L}))/giu, (w, di: number, k: string) => (/(?:tamu|kamar|check|gaji|uang|rombongan)[^,.;!?]*$/i.test(k.slice(0, di)) ? w : 'masuk kerja'))
     .trim()
 }
 
