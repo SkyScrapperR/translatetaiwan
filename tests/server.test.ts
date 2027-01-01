@@ -23,6 +23,7 @@ beforeEach(() => {
 afterEach(() => {
   delete process.env.APP_PIN
   delete process.env.GEMINI_API_KEY
+  delete process.env.GROQ_API_KEY
 })
 
 describe('/api/translate', () => {
@@ -71,6 +72,15 @@ describe('/api/translate', () => {
     await POST(ask(good))
     expect(f.mock.calls[0]![0]).toContain('generativelanguage.googleapis.com')
   })
+  it('Groq: dicoba pertama, pindah model saat jatah habis, tanpa berpikir panjang', async () => {
+    process.env.GROQ_API_KEY = 'q'
+    f.mockImplementationOnce(async () => new Response('{}', { status: 429 }))
+    expect((await POST(ask(good))).status).toBe(200)
+    const sent = f.mock.calls.map(([, i]) => JSON.parse(i.body))
+    expect(f.mock.calls[0]![0]).toBe('https://api.groq.com/openai/v1/chat/completions')
+    expect(sent.map((b) => [b.model, b.reasoning_effort])).toEqual([['qwen/qwen3.8-27b', 'none'], ['openai/gpt-oss-120b', 'low']])
+    expect(sent[0].max_tokens).toBeLessThan(600)
+  })
   it('petunjuk menyebut aksara Tradisional dan sapaan tamu', () => {
     expect(systemPrompt('id', 'zh', 'tamu')).toMatch(/Traditional[\s\S]*您/)
   })
@@ -86,6 +96,18 @@ describe('/api/photo', () => {
   it('menolak yang bukan gambar', async () => {
     expect((await PHOTO(ask({ image: 'https://contoh.com/a.jpg' }))).status).toBe(400)
     expect((await PHOTO(ask({ image: 'data:text/html;base64,AAAA' }))).status).toBe(400)
+  })
+  it('Groq: foto hanya ke model yang bisa melihat, dengan jatah token yang muat', async () => {
+    process.env.GROQ_API_KEY = 'q'
+    f.mockImplementation(async (u: string) => (u.includes('groq') ? new Response('{}', { status: 429 }) : reply({ jenis: 'menu', ringkasan: 'x', items: [], peringatan: [] })))
+    expect((await PHOTO(ask({ image: 'data:image/jpeg;base64,AAAA' }))).status).toBe(200)
+    const groq = f.mock.calls.filter(([u]) => u.includes('groq')).map(([, i]) => JSON.parse(i.body))
+    expect(groq.map((b) => b.model)).toEqual(['qwen/qwen3.8-27b'])
+    expect(groq[0].max_tokens).toBe(4800)
+  })
+  it('menyelamatkan menu yang terpotong', () => {
+    const cut = '{"jenis":"menu","ringkasan":"ok","items":[{"zh":"a","pantangan":[]},{"zh":"b","pantangan":["babi"]},{"zh":"c","pan'
+    expect(parseJson(cut).items.map((i: { zh: string }) => i.zh)).toEqual(['a', 'b'])
   })
   it('merapikan jawaban model', () => {
     const r = clean({ jenis: 'apa', ringkasan: 'ok', peringatan: 'x', items: [{ zh: '滷肉飯', arti: 'Nasi', harga: -1, pantangan: ['babi?', 'racun'] }, { zh: '' }, null] })

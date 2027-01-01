@@ -33,10 +33,13 @@ Impor repo ini lewat **Add New Project**. Tidak ada yang wajib diisi. Disarankan
 
 ## Menyalakan AI
 
-Pilih salah satu. Setelah mengubah variabel, deploy ulang supaya berlaku.
+Pilih salah satu, simpan di **Settings, Environment Variables**, lalu deploy ulang supaya berlaku. Kalau diisi lebih dari satu, semuanya dicoba berurutan.
 
-- **Kunci Google Gemini.** Buat di [Google AI Studio](https://aistudio.google.com/apikey), lalu simpan di Vercel sebagai `GEMINI_API_KEY`. Ada paket gratisnya. Google memakai data paket gratis untuk memperbaiki produknya, jadi jangan kirim dokumen rahasia.
-- **Vercel AI Gateway.** Tidak perlu kunci, dan akun gratis mendapat [kredit 5 dolar per bulan](https://vercel.com/docs/ai-gateway/pricing), tetapi Vercel meminta kartu kredit terdaftar lebih dulu.
+| Variabel | Dari mana | Catatan |
+|---|---|---|
+| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) | Paling mudah untuk yang tidak punya kartu. Paket gratisnya [100 permintaan per hari per model](https://console.groq.com/docs/rate-limits). Teks memakai tiga model bergantian, foto memakai satu. |
+| `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Ada paket gratis, tetapi sebagian akun diminta mendaftarkan kartu. Google memakai data paket gratis untuk memperbaiki produknya. |
+| tidak perlu kunci | Vercel AI Gateway | Jalan otomatis setelah akun Vercel punya [kartu kredit terdaftar](https://vercel.com/docs/ai-gateway/pricing). |
 
 Kalau ditolak, alasannya tertulis di log fungsi Vercel. Selama AI mati, kalimat bebas memakai mesin cadangan dan fitur Foto tidak jalan.
 
@@ -58,7 +61,7 @@ Variabel yang tersedia ada di `.env.example`.
 ## Privasi
 
 - Riwayat, simpanan, dan kartu hanya ada di browser kamu.
-- Teks dan foto dikirim ke penyedia model AI (Google atau lewat Vercel) saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
+- Teks dan foto dikirim ke penyedia model AI yang kamu pasang saat diterjemahkan. Server aplikasi ini tidak menyimpan isinya.
 - Input suara memakai layanan browser, yang bisa mengirim rekaman ke Google atau Apple.
 - Tutupi nomor paspor, rekening, atau ARC sebelum memotret dokumen.
 

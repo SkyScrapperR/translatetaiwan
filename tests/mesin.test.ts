@@ -33,6 +33,11 @@ describe('urutan mesin', () => {
     const { translate } = await load()
     expect(await translate(req)).toMatchObject({ engine: 'ai', text: '隨便一句話', back: 'kalimat sembarang' })
   })
+  it('AI yang keceplosan aksara Sederhana tetap tampil Tradisional', async () => {
+    fetchMock.mockResolvedValue(json({ translation: '请问这个软件怎么用？', back: '', tip: '' }))
+    const { translate } = await load()
+    expect((await translate(req)).text).toBe('請問這個軟體怎麼用？')
+  })
   it('AI mati: jatuh ke MyMemory dan memaksa aksara Taiwan', async () => {
     fetchMock.mockImplementation(async (u: string) => (u.startsWith('/api') ? json({}, 503) : json({ responseStatus: 200, responseData: { translatedText: u.includes('zh-TW|id') ? 'balik' : '网络软件' } })))
     const { translate } = await load()

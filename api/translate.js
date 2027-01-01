@@ -58,7 +58,8 @@ export async function POST(request) {
     content: `<text>\n${text}\n</text>`,
     name: 'translation',
     schema: SCHEMA,
-    maxTokens: 2000,
+    // Secukupnya saja, karena penyedia gratis menghitung ruang jawaban yang dipesan.
+    maxTokens: Math.min(2400, 350 + text.length * 4),
     perTry: 9000,
     total: 18_000,
     check: (r) =>

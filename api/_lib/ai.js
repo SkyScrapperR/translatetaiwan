@@ -7,12 +7,24 @@ const list = (s, fallback) => (s ? s.split(',').map((x) => x.trim()).filter(Bool
 
 export function providers(request, env = process.env) {
   const out = []
+  if (env.GROQ_API_KEY) {
+    out.push({
+      url: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+      key: env.GROQ_API_KEY,
+      // Jatah gratis dihitung per model, jadi model berikutnya menjadi cadangan saat yang pertama habis.
+      models: list(env.GROQ_MODELS, ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']),
+      vision: (m) => !m.startsWith('openai/'),
+      extra: (m) => ({ reasoning_effort: m.startsWith('openai/') ? 'low' : 'none' }),
+      // Batas gratisnya 8.000 token per menit, termasuk ruang jawaban yang dipesan.
+      maxTokens: 4800,
+    })
+  }
   if (env.GEMINI_API_KEY) {
     out.push({
       url: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai',
       key: env.GEMINI_API_KEY,
       // Model ini suka berpikir panjang; untuk menerjemahkan, jawaban cepat lebih berguna.
-      extra: { reasoning_effort: 'minimal' },
+      extra: () => ({ reasoning_effort: 'minimal' }),
       models: list(env.GEMINI_MODELS, ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']),
     })
   }
@@ -35,8 +47,22 @@ export function parseJson(text) {
   try {
     return JSON.parse(text.slice(start, end + 1))
   } catch {
-    return null
+    return rescue(text.slice(start, end + 1))
   }
+}
+
+/** Menu panjang bisa terpotong di tengah jawaban; selamatkan hidangan yang sudah lengkap. */
+function rescue(text) {
+  const open = text.indexOf('"items"')
+  if (open < 0) return null
+  for (let at = text.lastIndexOf('}'); at > open; at = text.lastIndexOf('}', at - 1)) {
+    try {
+      return JSON.parse(text.slice(0, at + 1) + ']}')
+    } catch {
+      // Coba potong sebelum hidangan ini.
+    }
+  }
+  return null
 }
 
 /** Semua penyedia menolak akun ini (kartu, kredit, atau kunci), jadi mencoba lagi percuma. */
@@ -49,8 +75,10 @@ export const DENIED = Symbol('ditolak')
 export async function askJson(request, { system, content, schema, name, maxTokens, check, perTry = 12_000, total = 24_000 }) {
   const deadline = Date.now() + total
   let denied = true
+  const hasImage = Array.isArray(content)
   for (const p of providers(request)) {
     for (const model of p.models) {
+      if (hasImage && p.vision && !p.vision(model)) continue
       for (const strict of [true, false]) {
         const left = deadline - Date.now()
         if (left < 1500) return null
@@ -61,12 +89,12 @@ export async function askJson(request, { system, content, schema, name, maxToken
             headers: { authorization: `Bearer ${p.key}`, 'content-type': 'application/json' },
             body: JSON.stringify({
               model,
-              max_tokens: maxTokens,
+              max_tokens: Math.min(maxTokens, p.maxTokens ?? maxTokens),
               messages: [
                 { role: 'system', content: system },
                 { role: 'user', content },
               ],
-              ...(strict ? p.extra : {}),
+              ...(strict ? p.extra?.(model) : {}),
               response_format: strict ? { type: 'json_schema', json_schema: { name, strict: true, schema } } : { type: 'json_object' },
             }),
             signal: AbortSignal.timeout(Math.min(perTry, left)),

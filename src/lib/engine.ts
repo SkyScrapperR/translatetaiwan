@@ -41,7 +41,8 @@ async function viaAi(r: Request): Promise<Omit<Translation, 'source' | 'from' | 
   }
   const d = await res.json()
   if (typeof d?.translation !== 'string' || !d.translation.trim()) throw new Error('ai kosong')
-  return { text: d.translation.trim(), back: d.back || undefined, tip: d.tip || undefined }
+  const text = r.to === 'zh' ? await (await import('./tradisional')).toTaiwan(d.translation.trim()) : d.translation.trim()
+  return { text, back: d.back || undefined, tip: d.tip || undefined }
 }
 
 const MM: Record<Lang, string> = { id: 'id', en: 'en', zh: 'zh-TW' }
