@@ -75,7 +75,8 @@ export async function askJson(request, { system, content, schema, name, maxToken
           console.warn('ai', model, 'jawaban tidak sesuai bentuk')
           break
         }
-        console.warn('ai', model, res.status)
+        const why = (await res.json().catch(() => null))?.error
+        console.warn('ai', model, res.status, why?.type ?? '', String(why?.message ?? '').slice(0, 300))
         // 400 biasanya karena model menolak skema ketat; ulangi sekali tanpa skema.
         if (res.status !== 400) break
       }
