@@ -1,4 +1,6 @@
+import { ALIAS } from '../data/alias'
 import { PHRASES, type Phrase } from '../data/phrases'
+import { bakukan } from './bahasa-chat'
 import type { Lang } from './types'
 
 /** Ragam santai disamakan dulu supaya "gak pedes" menemukan "Jangan pedas". */
@@ -23,25 +25,114 @@ export function normalize(s: string, lang: Lang): string {
     .join(' ')
 }
 
+// Kata yang tidak menambah arti. Dibuang hanya untuk mencari frasa, tidak pernah dari teks yang diterjemahkan.
+const HIAS: Record<Lang, RegExp> = {
+  id: /(?<!\p{L})(?:ya|pak|bu|dong|donk|deh|sih|nih|kok|lho|loh|apakah|kak|mas|mbak|itu lho)(?!\p{L})/gu,
+  en: /(?<!\p{L})(?:please|just|well|so)(?!\p{L})/gu,
+  zh: /[喔哦啊呀呢啦耶囉嘛唷欸誒齁]+$/u,
+}
+const SAMA_ID: Record<string, string> = { aku: 'saya', anda: 'kamu', kalian: 'kamu', bill: 'bon', nota: 'bon', bayarnya: 'bayar', ponsel: 'hp', mengerti: 'paham', ngerti: 'paham', ingin: 'mau', sangat: 'sekali' }
+// "gajiku" sama dengan "gaji saya". Kata bendanya didaftar, supaya "buku" dan "bangku" tidak ikut terpotong.
+const MILIK = /(?<!\p{L})(gaji|paspor|hp|kamar|kunci|tas|dompet|tangan|kaki|perut|kepala|dada|kontrak|nama|barang|baju|teman|makanan|pesanan|koper|magang|kerjaan)ku(?!\p{L})/gu
+const TANYA_ID = /(?<!\p{L})(jam berapa|berapa lama|berapa menit|berapa|di mana|ke mana|dari mana|kapan|bagaimana)(?!\p{L})/gu
+const KATA_TANYA: Record<Lang, RegExp> = {
+  id: /(?<!\p{L})(?:apa(?!-apa)|apakah|berapa|mana|kapan|siapa|bagaimana|kenapa|mengapa)(?!\p{L})|^(?:bisa|boleh)(?!\p{L})|(?<=\S )(?:tidak|belum|kan|bukan)[\s.?!]*$/iu,
+  en: /\b(?:what|when|where|who|which|how|why)\b|^(?:can|could|may|do|does|did|is|are|have|will|would|should)\b/i,
+  zh: /[嗎呢幾哪誰]|什麼|怎麼|多少|多久|還是|為什麼|(.)[不沒]\1/u,
+}
+
+/** Jelas bertanya, baik dari tanda tanya maupun dari kata tanyanya. */
+const bertanya = (t: string, lang: Lang) => /[?？]\s*$/.test(t) || KATA_TANYA[lang].test(lang === 'id' ? bakukan(t) : t)
+
+/**
+ * "sudah makan" dari mikrofon bisa berarti "sudah makan." atau "sudah makan?". Bahasa Indonesia membedakannya
+ * hanya lewat nada bicara, sedangkan Mandarin memakai 嗎. Kalau tidak jelas, pengguna diberi tombol untuk memilih.
+ */
+export function mungkinTanya(text: string, lang: Lang): boolean {
+  const t = text.trim()
+  return lang === 'id' && !/[.?!…:\n]/.test(t) && t.split(/\s+/).length <= 14 && !bertanya(t, 'id') &&
+    !/^(?:saya|aku|kami|tolong|jangan|dilarang|terima|maaf|selamat|ayo|mari|silakan|halo|hai|baik|oke|ok|mohon|semoga|sama-sama)(?!\p{L})/iu.test(bakukan(t))
+}
+
+/** Bentuk longgar: "toiletnya di mana ya kak" dan "di mana toilet" menjadi sama. */
+function longgar(text: string, lang: Lang): string {
+  if (lang === 'zh') return normalize(text, 'zh').replace(/您/g, '你').replace(HIAS.zh, '').replace(/^請問(?=..)/u, '')
+  const n = normalize(lang === 'id' ? bakukan(text) : text, lang).replace(HIAS[lang], ' ').replace(/ +/g, ' ').trim()
+  if (lang !== 'id') return n
+  const kata = n.replace(MILIK, '$1 saya').split(' ').map((w) => SAMA_ID[w] ?? (w.length > 6 && w.endsWith('nya') ? w.slice(0, -3) : w)).join(' ')
+  // Kata tanya boleh di depan atau di belakang: "berapa harganya" sama dengan "harganya berapa".
+  const t = [...kata.matchAll(TANYA_ID)]
+  // Urutan kata lain juga bebas dalam pertanyaan, kecuali ada "saya" dan "kamu" sekaligus.
+  if (t.length !== 1) return kata
+  const sisa = kata.replace(TANYA_ID, ' ').trim().split(/ +/)
+  return [t[0]![0], ...(sisa.includes('saya') && sisa.includes('kamu') ? sisa : sisa.sort())].join(' ').trim()
+}
+
+export const LAIN = ALIAS.trim().split('\n').map((b) => [b.slice(0, b.indexOf('=')), b.slice(b.indexOf('=') + 1).split('|')] as const)
+
 const index = new Map<Lang, Map<string, Phrase>>()
 function exactIndex(lang: Lang) {
   let m = index.get(lang)
   if (!m) {
     m = new Map()
-    for (const p of PHRASES) {
-      // Bahasa daerah tidak boleh menyamar sebagai terjemahan Mandarin.
-      if (p.bahasa) continue
-      const k = normalize(p[lang], lang)
-      if (!m.has(k)) m.set(k, p)
+    // Bahasa daerah tidak boleh menyamar sebagai terjemahan Mandarin.
+    const semua = PHRASES.filter((p) => !p.bahasa)
+    const isi = (k: string, p: Phrase) => k && !m!.has(k) && m!.set(k, p)
+    for (const p of semua) isi(normalize(p[lang], lang), p)
+    for (const p of semua) isi('~' + longgar(p[lang], lang), p)
+    for (const [frasa, varian] of LAIN) {
+      const p = semua.find((x) => x.id === frasa)
+      for (const v of p ? varian : []) if (/\p{Script=Han}/u.test(v) === (lang === 'zh') && lang !== 'en') isi('~' + longgar(v, lang), p!)
     }
+    if (lang === 'id') for (const p of semua) if (/^Tolong \S+ \S+/.test(p.id)) isi('~' + longgar(p.id.slice(7), 'id'), p)
     index.set(lang, m)
   }
   return m
 }
 
-export function exactPhrase(text: string, from: Lang): Phrase | undefined {
+/** "Sudah makan." bukan pertanyaan, jadi tidak boleh menjadi 吃飽了嗎. Begitu juga sebaliknya. */
+function beda(text: string, p: Phrase, lang: Lang): boolean {
+  const tanya = /[?？]\s*$/.test(p[lang])
+  // Di Mandarin kata tanyanya sudah ikut dicocokkan, jadi tanda bacanya tidak menentukan.
+  if (lang === 'zh') return tanya && /[.。！!]\s*$/.test(text) && !KATA_TANYA.zh.test(text)
+  return tanya ? !bertanya(text, lang) : /[?？]\s*$/.test(text)
+}
+
+export interface Cocok {
+  teks: string
+  frasa: Phrase
+  /** Bunyi frasa aslinya, kalau kalimat pengguna tidak persis sama. */
+  asli?: string
+}
+
+function satuFrasa(text: string, from: Lang, to: Lang): Cocok | undefined {
   const k = normalize(text, from)
-  return k ? exactIndex(from).get(k) : undefined
+  if (!k) return
+  const tepat = exactIndex(from).get(k)
+  const p = tepat ?? exactIndex(from).get('~' + longgar(text, from))
+  return p && !beda(text, p, from) ? { teks: p[to], frasa: p, asli: tepat ? undefined : p[from] } : undefined
+}
+
+// Pembuka dan penutup yang artinya pasti, supaya sisanya tetap bisa memakai frasa yang sudah benar.
+const PEMBUKA: [RegExp, Record<Lang, string>][] = [
+  [/^(?:permisi|maaf)(?:\s+(?:ya|kak|pak|bu|mas|mbak))?[, ]+(?=\S+ \S)/iu, { id: 'Maaf, ', en: 'Excuse me, ', zh: '不好意思，' }],
+  [/^(?:halo|hai)(?:\s+(?:kak|pak|bu|mas|mbak))?[, ]+(?=\S+ \S)/iu, { id: 'Halo, ', en: 'Hello, ', zh: '你好，' }],
+  [/^不好意思[，, ]*(?=..)/u, { id: 'Maaf, ', en: 'Excuse me, ', zh: '不好意思，' }],
+  [/^[你您]好[，, ]+(?=..)/u, { id: 'Halo, ', en: 'Hello, ', zh: '你好，' }],
+]
+
+const kecil = (s: string) => (/^(?:I\b|\p{Lu}{2}|Wi-Fi)/u.test(s) ? s : s[0]!.toLowerCase() + s.slice(1))
+
+/** Mencari terjemahan yang sudah pasti benar di daftar frasa, termasuk kalau kata-katanya sedikit berbeda. */
+export function cariFrasa(text: string, from: Lang, to: Lang): Cocok | undefined {
+  const t = text.trim()
+  const utuh = satuFrasa(t, from, to)
+  if (utuh || t.length > 200) return utuh
+  for (const [pola, kata] of PEMBUKA) {
+    const depan = t.match(pola)?.[0]
+    const isi = depan && satuFrasa(t.slice(depan.length), from, to)
+    if (isi) return { ...isi, asli: kata[from] + (from === 'zh' ? isi.frasa.zh : kecil(isi.frasa[from])), teks: to === 'zh' ? kata.zh + isi.teks.replace(/^不好意思，/, '') : kata[to] + kecil(isi.teks) }
+  }
 }
 
 function tokens(s: string, lang: Lang): string[] {

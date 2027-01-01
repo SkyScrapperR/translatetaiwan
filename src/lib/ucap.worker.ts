@@ -1,7 +1,7 @@
 import { keBunyi } from './ucap-bunyi'
 import { bukaModel, ucapkan, type ModelSuara } from './ucap-model'
 
-export type KeUcap = { no: number; teks: string; laju: number; url: string }
+export type KeUcap = { no: number; teks: string; laju: number; url: string } | { no: number; henti: true }
 export type DariUcap = { no: number; x: Float32Array } | { no: number; usai: true } | { no: number; galat: string }
 
 // Kalimat pendek seperti 不要辣 kurang jelas kalau berdiri sendiri. Model diberi kalimat pengantar dan penutup,
@@ -21,8 +21,10 @@ function satu(m: ModelSuara, bunyi: number[], laju: number): Float32Array {
 }
 
 self.onmessage = async (e: MessageEvent<KeUcap>) => {
-  const { no, teks, laju, url } = e.data
+  const { no } = e.data
   terbaru = no
+  if ('henti' in e.data) return
+  const { teks, laju, url } = e.data
   try {
     model ??= fetch(url)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('suara ' + r.status))))

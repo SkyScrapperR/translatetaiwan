@@ -16,6 +16,23 @@ export interface Saved extends Translation {
   at: number
 }
 
+/** Satu hasil pemeriksaan HP. */
+export interface Butir {
+  kunci: string
+  nama: string
+  hasil: 'baik' | 'awas' | 'gagal' | 'lewat'
+  ket: string
+  saran?: string
+}
+export interface Laporan {
+  at: number
+  versi: string
+  hp: string
+  butir: Butir[]
+  /** Nama langkah yang sedang berjalan. Kalau masih terisi saat aplikasi dibuka lagi, langkah itulah yang menutup aplikasi. */
+  sedang?: string
+}
+
 export interface State {
   baca: ReadingMode
   lajuSuara: number
@@ -34,6 +51,11 @@ export interface State {
   latihan: Record<string, Ingatan>
   /** Nama orang, tempat, atau istilah kerja yang diajarkan pengguna: [Indonesia, Mandarin]. */
   istilah: [id: string, zh: string][]
+  /** Jumlah inti prosesor tercepat untuk menerjemahkan di HP ini, hasil Cek HP. 0 berarti belum diukur. */
+  inti: number
+  laporan: Laporan | null
+  /** Ajakan mencoba Cek HP setelah paket terpasang sudah ditutup. */
+  ajakanCekDitutup: boolean
 }
 
 export const DEFAULTS: State = {
@@ -52,6 +74,9 @@ export const DEFAULTS: State = {
   kunciGroq: '',
   latihan: {},
   istilah: [],
+  inti: 0,
+  laporan: null,
+  ajakanCekDitutup: false,
 }
 
 const KEY = 'translatetaiwan'

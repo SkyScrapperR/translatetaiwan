@@ -236,6 +236,32 @@ export async function unduhPaket(mau: NamaPaket[] = URUTAN): Promise<void> {
   }
 }
 
+/** Mencocokkan isi paket dengan sidik jarinya. Potongan yang rusak dibuang supaya bisa diunduh ulang. */
+export async function periksaPaket(p: NamaPaket, signal: AbortSignal, maju: (bagian: number) => void): Promise<number> {
+  const dir = await folder(p)
+  const semua = potongan(p)
+  let rusak = 0
+  for (const [i, x] of semua.entries()) {
+    signal.throwIfAborted()
+    const f = await berkas(dir, x)
+    if (f && hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())) !== x.sha256) {
+      await dir.removeEntry(x.nama).catch(() => {})
+      rusak++
+    }
+    maju((i + 1) / semua.length)
+  }
+  if (rusak) await cekPaket()
+  return rusak
+}
+
+/** Apakah mesin dan halaman aplikasi sudah tersimpan, supaya terbuka di mode pesawat. */
+export async function siapTanpaInternet(): Promise<boolean> {
+  if (!navigator.serviceWorker?.controller) return false
+  const perlu = ['/', ...(status.terjemah.siap ? [wllamaUrl] : []), ...(status.foto.siap ? [ortUrl, ortMjsUrl] : []), ...(status.suara.siap ? [tinyUrl] : [])]
+  for (const u of perlu) if (!(await caches.match(u))) return false
+  return true
+}
+
 export async function hapusPaket(p: NamaPaket): Promise<void> {
   henti?.abort()
   await (await navigator.storage.getDirectory()).removeEntry(PAKET[p].folder, { recursive: true }).catch(() => {})

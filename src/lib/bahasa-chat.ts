@@ -48,6 +48,7 @@ mengambil=ngambil
 berbicara=ngomong,ngobrol
 bertanya=nanya
 mencuci=nyuci
+menyiram=nyiram
 menaruh=naro,naruh
 taruh=taro,tarok
 membuat=bikin
@@ -72,7 +73,7 @@ ayo cepat=buruan,buru
 dekat=deket
 hilang=ilang
 habis=abis,hbs
-sampai=sampe,ampe,smpe
+sampai=sampe,ampe,smpe,nyampe,nyampek
 seperti=kayak,kyk,ky
 memang=emang,emg
 besar=gede
@@ -180,6 +181,23 @@ export function jamMandarin(id: string): [string, string][] {
 export const nomorMandarin = (id: string): [string, string][] =>
   [...id.matchAll(/(?<!\p{L})(meja|kamar)(?: nomor| no\.?)? (\d{1,4})(?![\d.,:]*\d| *(?:orang|kursi))/giu)].map((m) => [m[0], m[2] + (m[1]!.toLowerCase() === 'meja' ? '號桌' : '號房')])
 
+/** "uang dua puluh ribu" pernah menjadi 20000錢. Mata uangnya selalu dolar Taiwan kecuali disebut lain. */
+export const uangMandarin = (id: string): [string, string][] =>
+  [...id.matchAll(/(?<!\p{L})uang(?: sebesar| sejumlah| sebanyak)? (\d[\d.,]*\d|\d)(?! *(?:rupiah|dolar|yuan|baht|lembar|koin|orang|kali))(?![\p{L}\d])/giu)].map((m) => [m[0], `${m[1]}元`])
+
+const MARGA = new Map(
+  `Chen陳 Lin林 Huang黃 Chang張 Zhang張 Li李 Lee李 Wang王 Wu吳 Liu劉 Tsai蔡 Cai蔡 Yang楊 Hsu許 Xu許 Cheng鄭 Zheng鄭 Hsieh謝 Xie謝 Kuo郭 Guo郭 Hung洪 Hong洪 Chiu邱 Qiu邱 Tseng曾 Zeng曾 Liao廖 Lai賴 Chou周 Zhou周 Yeh葉 Ye葉 Su蘇 Chuang莊 Zhuang莊 Ho何 Hsiao蕭 Xiao蕭 Lo羅 Luo羅 Kao高 Gao高 Pan潘 Chien簡 Jian簡 Chu朱 Zhu朱 Chung鍾 Zhong鍾 Peng彭 Shen沈`
+    .split(' ')
+    .map((x) => [x.slice(0, -1).toLowerCase(), x.at(-1)!]),
+)
+/** "Pak Chen" ditulis 陳先生. Hanya marga yang paling umum di Taiwan, dan hanya kalau ada panggilannya. */
+export const namaMandarin = (id: string): [string, string][] =>
+  [...id.matchAll(/(?<!\p{L})(pak|bapak|tuan|bu|ibu|nyonya|nona|mbak) (\p{Lu}\p{Ll}+)(?!\p{L})/giu)].flatMap((m) => {
+    // "pak yang tadi" bukan Pak Yang, jadi huruf besarnya ikut menentukan.
+    const marga = /^\p{Lu}/u.test(m[2]!) && MARGA.get(m[2]!.toLowerCase())
+    return marga ? [[m[0], marga + (/^(?:pak|bapak|tuan)$/i.test(m[1]!) ? '先生' : /^(?:nona|mbak)$/i.test(m[1]!) ? '小姐' : '女士')] as [string, string]] : []
+  })
+
 const SATUAN: Record<string, number> = { satu: 1, dua: 2, tiga: 3, empat: 4, lima: 5, enam: 6, tujuh: 7, delapan: 8, sembilan: 9 }
 const TETAP: Record<string, number> = { sepuluh: 10, sebelas: 11, seratus: 100, seribu: 1000 }
 const KATA_ANGKA = `(?:${[...Object.keys(SATUAN), ...Object.keys(TETAP), 'belas', 'puluh', 'ratus', 'ribu', 'juta'].join('|')})`
@@ -241,6 +259,12 @@ export function bakukan(id: string): string {
     .replace(/(?<!terima |\p{L})kasih(?= (?:aku|saya|kami|dia|ke|tahu|tamu|ini|itu|satu|\d))/giu, (k) => besar(k, 'beri'))
     // "Ibuku guru" tanpa "adalah" dibaca sebagai dua orang.
     .replace(/(?<!\p{L})((?:ibu|ayah|bapak|kakak|adik|istri|suami|pacar|teman)(?:ku|nya| saya| aku)|saya|aku|dia) (?=(?:seorang )?(?:guru|dokter|perawat|petani|mahasiswa|mahasiswi|pelajar|sopir|koki|pedagang|polisi|karyawan|pegawai|tukang|nelayan|orang) ?)/giu, '$1 adalah ')
+    // "kalau Mandarin masih belajar" di tengah kalimat membandingkan, bukan mengandaikan.
+    .replace(/(?<=, )kalau (?=(?:bahasa |yang )?(?:Mandarin|Inggris|Indonesia|Hokkien|Hakka)(?!\p{L}))/giu, 'sedangkan ')
+    // "bilang ke tamu" pernah dibaca "sebagai tamu".
+    .replace(/(?<!\p{L})(?:bilang|beri tahu|kasih tahu|ngomong) (?:ke|kepada|pada|sama) (?=\p{L})/giu, (w) => besar(w, 'beri tahu '))
+    // "paket atas nama Lin" pernah menjadi 以林為名的包裹.
+    .replace(/(?<=\S) atas nama ((?:(?:[Pp]ak|[Bb]u|[Bb]apak|[Ii]bu|[Mm]as|[Mm]bak) )?\p{Lu}\p{L}*)(?!\p{L})(?=([^\s]?))/gu, (_, nama: string, lanjut: string, di: number, k: string) => /paket|kiriman|barang/i.test(k.slice(0, di)) ? `, penerimanya ${nama}${lanjut ? '' : k.slice(di).trimEnd().length > ` atas nama ${nama}`.length ? ',' : ''}` : ` dengan nama ${nama}`)
     .replace(/ {2,}/g, ' ')
     // "Besok aku masuk jam 6" berarti mulai kerja, kecuali yang dibicarakan tamu.
     .replace(/(?<!\p{L})masuk(?= (?:jam|pukul|besok|lusa|hari|kalau)(?!\p{L}))/giu, (w, di: number, k: string) => (/(?:tamu|kamar|check|gaji|uang|rombongan)[^,.;!?]*$/i.test(k.slice(0, di)) ? w : 'masuk kerja'))
@@ -275,6 +299,15 @@ export const perjelasMandarin = (zh: string) =>
     // "手機號碼給我" meminta nomor lawan bicara, tetapi pernah menjadi "berikan nomor ponselku".
     .replace(/(?<=^|[，。？！\s])(?!請|把|拿|交|傳|借|送|寄|還|幫|留|打|賣|介紹|發|都|再|先|也)(\p{Script=Han}{2,6})給我(?=[，。！]|$)/gu, '請把你的$1給我')
     .replace(/，把(?=[^，。！？了]*(?:[，。！？]|$))/g, '。請把')
+
+/** 多二十分鐘 berarti "dua puluh menit lebih lama", bukan "lebih dari dua puluh menit". */
+export const lebihLama = (zh: string): [string, string][] =>
+  [...zh.matchAll(new RegExp(`(?<![很好太不沒最])多(${HAN}{1,3}|\\d{1,3})(分鐘|個?小時|天)`, 'gu'))].map((m) => [m[0], `${angka(m[1]!)} ${m[2] === '分鐘' ? 'menit' : m[2] === '天' ? 'hari' : 'jam'} lebih lama`])
+
+const SATUAN_TANYA: Record<string, string> = { 個人: 'berapa orang', 位: 'berapa orang', 個: 'berapa', 天: 'berapa hari', 次: 'berapa kali', 間: 'berapa kamar', 樓: 'lantai berapa', 歲: 'berapa umur', 分鐘: 'berapa menit', 個小時: 'berapa jam', 個月: 'berapa bulan' }
+/** 幾個人 di kalimat tanya berarti "berapa orang", tetapi pernah menjadi "beberapa orang". */
+export const berapaBanyak = (zh: string): [string, string][] =>
+  /[？?]\s*$/.test(zh) ? [...zh.matchAll(/(?<![好十])幾(個小時|個人|個月|分鐘|[個位天次間樓歲])/g)].map((m) => [m[0], SATUAN_TANYA[m[1]!]!]) : []
 
 const HARI: Record<string, string> = { 一: 'Senin', 二: 'Selasa', 三: 'Rabu', 四: 'Kamis', 五: 'Jumat', 六: 'Sabtu', 日: 'Minggu', 天: 'Minggu' }
 

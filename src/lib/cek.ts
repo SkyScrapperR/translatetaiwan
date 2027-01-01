@@ -20,7 +20,7 @@ const LONGGAR: Record<Lang, RegExp>[] = [
   { id: /lusa|dua hari lagi|hari setelah besok/i, en: /day after tomorrow|two days/i, zh: /後天|兩天後|2天後/ },
   { id: /besok/i, en: /tomorrow/i, zh: /明[天日早晚]|隔天/ },
   { id: /kemarin|semalam|tadi malam/i, en: /yesterday|last night/i, zh: /昨/ },
-  { id: /jangan|dilarang|tidak|tak|bukan|nggak|gak|tanpa|larang/i, en: /\bno\b|not|n['’]t|never|without|cannot|avoid|refrain/i, zh: /[不別勿沒無禁免]/ },
+  { id: /jangan|dilarang|tidak|tak|bukan|nggak|gak|tanpa|larang/i, en: /\bno\b|not|n['’]t|never|without|cannot|avoid|refrain|stay away|keep away|stop/i, zh: /[不別勿沒無禁免]|記得|小聲|安靜|困難/ },
   { id: /sapi/i, en: /beef|cow|steak/i, zh: /牛/ },
   { id: /babi|sosis|bacon|ham\b/i, en: /pork|pig|ham|bacon|lard|sausage/i, zh: /豬|培根|火腿/ },
   { id: /udang|ebi/i, en: /shrimp|prawn/i, zh: /蝦/ },

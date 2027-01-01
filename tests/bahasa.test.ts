@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CATEGORIES, PHRASES } from '../src/data/phrases'
-import { exactPhrase, searchPhrases, similarPhrases } from '../src/lib/match'
+import { cariFrasa, LAIN, mungkinTanya, searchPhrases, similarPhrases } from '../src/lib/match'
 import { digitNumbers, missingNumbers, parseAmount, parseChineseNumber, parseMinguoDate, toChineseNumber } from '../src/lib/numbers'
 import { readCells, readText } from '../src/lib/reading'
 import { looksSimplified, toTaiwan } from '../src/lib/tradisional'
@@ -55,15 +55,47 @@ describe('buku frasa', () => {
 
 describe('pencocokan frasa', () => {
   it('mengenali ragam santai dan tanda baca', () => {
-    expect(exactPhrase('makasih!', 'id')?.zh).toBe('謝謝')
-    expect(exactPhrase('Aku gak makan babi', 'id')?.zh).toBe('我不吃豬肉')
-    expect(exactPhrase('需要袋子嗎', 'zh')?.id).toBe('Perlu kantong?')
+    expect(cariFrasa('makasih!', 'id', 'zh')?.teks).toBe('謝謝')
+    expect(cariFrasa('Aku gak makan babi', 'id', 'zh')?.teks).toBe('我不吃豬肉')
+    expect(cariFrasa('需要袋子嗎', 'zh', 'id')?.teks).toBe('Perlu kantong?')
   })
   it('tidak menebak kalimat yang hanya mirip', () => {
-    expect(exactPhrase('Saya makan babi', 'id')).toBeUndefined()
-    expect(exactPhrase('', 'id')).toBeUndefined()
+    expect(cariFrasa('Saya makan babi', 'id', 'zh')).toBeUndefined()
+    expect(cariFrasa('', 'id', 'zh')).toBeUndefined()
   })
-  it('bahasa daerah tidak menyamar jadi Mandarin', () => expect(exactPhrase('Enak', 'id')).toBeUndefined())
+  it('bahasa daerah tidak menyamar jadi Mandarin', () => {
+    expect(cariFrasa('Mantap', 'id', 'zh')).toBeUndefined()
+    expect(cariFrasa('Enak', 'id', 'zh')?.teks).toBe('很好吃')
+  })
+  it('tiap frasa menemukan dirinya sendiri, dan tiap varian menemukan frasanya', () => {
+    const salah: string[] = []
+    for (const p of PHRASES) {
+      if (p.bahasa) continue
+      for (const [a, b] of [['id', 'zh'], ['zh', 'id'], ['en', 'zh']] as const) if (cariFrasa(p[a], a, b)?.teks !== p[b]) salah.push(`${p[a]} => ${cariFrasa(p[a], a, b)?.teks}`)
+    }
+    for (const [frasa, varian] of LAIN) {
+      const p = PHRASES.find((x) => x.id === frasa)
+      for (const v of varian) {
+        const zh = /\p{Script=Han}/u.test(v)
+        const c = zh ? cariFrasa(v, 'zh', 'id') : cariFrasa(v + (p?.id.endsWith('?') ? '?' : ''), 'id', 'zh')
+        if (!p || c?.frasa !== p) salah.push(`${v} harusnya ${frasa}, dapat ${c?.frasa.id}`)
+      }
+    }
+    expect(salah).toEqual([])
+  })
+  it('bahasa chat, urutan kata, dan pembuka tetap menemukan frasa yang pasti benar', () => {
+    for (const [t, zh] of [
+      ['toiletnya dmn ya kak', '請問洗手間在哪裡？'], ['gajiku blm masuk', '這個月的薪水還沒收到'], ['jam brp besok aku masuk', '我明天幾點上班？'],
+      ['maaf kak, aku gak ngerti', '不好意思，我聽不懂'], ['harganya berapa', '這個多少錢？'], ['halo, mau check-in?', '你好，請問要辦理入住嗎？'],
+    ] as const) expect(cariFrasa(t, 'id', 'zh')?.teks, t).toBe(zh)
+  })
+  it('pernyataan tidak diterjemahkan sebagai pertanyaan, dan pengguna bisa memperbaikinya', () => {
+    expect(cariFrasa('Sudah makan', 'id', 'zh')).toBeUndefined()
+    expect(cariFrasa('Sudah makan?', 'id', 'zh')?.teks).toBe('吃飽了嗎？')
+    expect(cariFrasa('Tidak ada air panas?', 'id', 'zh')).toBeUndefined()
+    for (const t of ['sudah makan', 'kamu besok kerja', 'kamarnya sudah bersih']) expect(mungkinTanya(t, 'id'), t).toBe(true)
+    for (const t of ['sudah makan belum', 'toilet di mana', 'Saya sakit', 'tolong ambilkan itu', 'Kamarnya sudah bersih.', 'boleh masuk', 'tidak apa-apa ya? iya']) expect(mungkinTanya(t, 'id'), t).toBe(false)
+  })
   it('memberi saran dan pencarian', () => {
     expect(similarPhrases('wc dmn', 'id')[0]?.id).toBe('Toilet di mana?')
     expect(searchPhrases('lembur').length).toBeGreaterThanOrEqual(3)

@@ -1,19 +1,22 @@
 import { BAHAN } from '../data/bahan'
 import { DUA_ARAH, ID_KE_ZH, ZH_KE_ID } from '../data/istilah'
+import { KOSAKATA, KOSAKATA_ZH } from '../data/kosakata'
 import { MASAKAN } from '../data/masakan'
-import { bakukan, hariIndonesia, jamMandarin, nomorMandarin, perjelasMandarin } from './bahasa-chat'
+import { bakukan, berapaBanyak, hariIndonesia, jamMandarin, lebihLama, namaMandarin, nomorMandarin, perjelasMandarin, uangMandarin } from './bahasa-chat'
 import type { Lang } from './types'
 
 const aman = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** Istilah yang benar-benar ada di kalimat. Yang panjang menang, jadi 大後天 tidak ikut terbaca 後天. */
 export function istilah(text: string, from: Lang, to: Lang, sendiri: [id: string, zh: string][] = []): [string, string][] {
-  const pool: [string, string][] = from === 'id' && to === 'zh' ? [...jamMandarin(text), ...nomorMandarin(text)] : from === 'zh' && to === 'id' ? hariIndonesia(text) : []
+  const pool: [string, string][] = []
   // Istilah buatan pengguna didahulukan, jadi bisa mengoreksi bawaan yang sama panjangnya.
   for (const [id, zh] of sendiri) {
     if (from === 'id' && to === 'zh') pool.push([id, zh])
     if (from === 'zh' && to === 'id') pool.push([zh, id])
   }
+  if (from === 'id' && to === 'zh') pool.push(...jamMandarin(text), ...nomorMandarin(text), ...namaMandarin(text), ...uangMandarin(text))
+  if (from === 'zh' && to === 'id') pool.push(...hariIndonesia(text), ...lebihLama(text), ...berapaBanyak(text))
   const masuk = (kiri: string, kanan: string | undefined) => kanan && kiri.split('|').forEach((k) => pool.push([k, kanan.split('|')[0]!]))
   for (const [id, zh, en] of DUA_ARAH) {
     if (from === 'id' && to === 'zh') masuk(id, zh)
@@ -21,9 +24,14 @@ export function istilah(text: string, from: Lang, to: Lang, sendiri: [id: string
     if (from === 'zh' && to === 'en') masuk(zh, en)
     if (from === 'en' && to === 'zh' && en) masuk(en, zh)
   }
-  if (from === 'id' && to === 'zh') ID_KE_ZH.forEach(([a, b]) => masuk(a, b))
+  if (from === 'id' && to === 'zh') {
+    // Yang lebih dulu menang kalau panjangnya sama, jadi daftar yang diuji dalam kalimat didahulukan.
+    ID_KE_ZH.forEach(([a, b]) => masuk(a, b))
+    KOSAKATA.forEach(([a, b]) => masuk(a, b))
+  }
   if (from === 'zh' && to === 'id') {
     ZH_KE_ID.forEach(([a, b]) => masuk(a, b))
+    KOSAKATA_ZH.forEach(([a, b]) => masuk(a, b))
     for (const [zh, arti] of MASAKAN) if (zh.length > 1) masuk(zh, arti[0]!.toLowerCase() + arti.slice(1))
     for (const [zh, arti] of BAHAN) if (zh.length > 1) masuk(zh, arti)
   }
@@ -31,13 +39,13 @@ export function istilah(text: string, from: Lang, to: Lang, sendiri: [id: string
   let sisa = text
   const out: [string, string][] = []
   for (const [a, b] of pool.sort((x, y) => y[0].length - x[0].length)) {
-    const re = from === 'zh' ? new RegExp(aman(a), 'g') : new RegExp(`(?<![\\p{L}\\p{N}])${aman(a)}${from === 'id' ? '(?:nya|ku|mu)?' : ''}(?![\\p{L}\\p{N}])`, 'giu')
+    const re = from === 'zh' ? new RegExp(aman(a), 'g') : new RegExp(`(?<![\\p{L}\\p{N}]|\\p{L}-)${aman(a)}${from === 'id' ? '(?:-?(?:nya|ku|mu))?' : ''}(?![\\p{L}\\p{N}]|-\\p{L})`, 'giu')
     const m = sisa.match(re)
     if (!m) continue
     out.push([m[0], b])
     sisa = sisa.replace(re, '\n')
   }
-  return out.slice(0, 6)
+  return out.slice(0, 8)
 }
 
 const MILIK = /^(ha|pu|ta|berta|sa|bia)?nya$|^(istri|suami|anak|ibu|bapak|ayah|mama|papa|adik|kakak|teman|temen|pacar|nama|umur|rumah|negara)nya$|^(biasa|sebenar|akhir|seperti|kata|misal|selanjut|berikut|sebelum|arti|pokok|rasa|kaya|maksud|seharus|harus|untung|umum|ada|semua|se\p{L}+)nya$/iu
@@ -125,12 +133,13 @@ export function rapikan(hasil: string, sumber: string, to: Lang, sopan = false):
   let t = hasil.trim().replace(/^\**(印尼[语語]|英[语語]|[繁简簡]?[体體]?中文|Terjemahan)\**\s*[：:]\**\s*/i, '')
   if (!/\n/.test(sumber.trim())) t = t.split(/\n\s*\n/)[0]!.trim()
   if (to === 'zh') {
-    t = t.replace(/巴厘島|巴里島|峇厘島/g, '峇里島').replace(/妳/g, '你').replace(/繝/g, '繃').replace(/(?<=\p{Script=Han}),(?=\p{Script=Han})/gu, '，').replace(/(?<=\p{Script=Han})\?/gu, '？').replace(/(?<=\p{Script=Han})!/gu, '！')
+    t = t.replace(/巴厘島|巴里島|峇厘島/g, '峇里島').replace(/妳/g, '你').replace(/(?<!一)把把/g, '把').replace(/繝/g, '繃').replace(/(?<=\p{Script=Han}),(?=\p{Script=Han})/gu, '，').replace(/(?<=\p{Script=Han})\?/gu, '？').replace(/(?<=\p{Script=Han})!/gu, '！')
     return sopan ? t.replace(/你(?!們)/g, '您') : t
   }
   // 元 di Taiwan bukan rupiah. Salah mata uang jauh lebih berbahaya daripada kalimat yang kaku.
   if (/[元塊]/.test(sumber) && !/印尼盾|盧比|盾/.test(sumber)) t = t.replace(/\bRp\.?\s*(?=\d)/g, 'NT$').replace(/(\d[\d.,]*\d|\d)\s*rupiah/gi, '$1 yuan').replace(/\brupiah\b/gi, 'dolar Taiwan')
   return t
+    .replace(/\bterter(?=iris|injak|bentur|jepit|gores|sandung|tarik|sengat)/gi, (w) => w.slice(0, 3))
     .replace(/(\d[\d.,]*\d|\d)\s*(yuan|NT\$|NTD|TWD)(?![a-z])/gi, 'NT$$$1')
     .replace(/^\p{Ll}/u, (c) => c.toUpperCase())
 }

@@ -1,6 +1,6 @@
 import { deviceState, deviceTranslate } from './device'
 import { lokalSiap, siapkan, terjemahLokal, type Tahap } from './lokal'
-import { exactPhrase } from './match'
+import { cariFrasa } from './match'
 import { paketDiperiksa } from './paket'
 import { getState } from './store'
 import type { Engine, Lang, Tone, Translation } from './types'
@@ -110,8 +110,8 @@ export async function translate(r: Request): Promise<Translation> {
     ...out, engine, source: text, from: r.from, to: r.to,
   })
 
-  const hit = exactPhrase(text, r.from)
-  if (hit) return done('frasa', { text: hit[r.to], tip: hit.note })
+  const hit = cariFrasa(text, r.from, r.to)
+  if (hit) return done('frasa', { text: hit.teks, back: hit.asli, tip: hit.frasa.note })
 
   await paketDiperiksa
   const s = getState()

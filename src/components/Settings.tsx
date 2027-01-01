@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { deviceState, deviceSupported, prepareDevice } from '../lib/device'
 import { canListen, hasVoice, speak } from '../lib/speech'
 import { kirimCadangan, pulihkan } from '../lib/cadangan'
@@ -10,6 +10,8 @@ import { pasangAplikasi, usePasang } from '../lib/pasang'
 import { Dialog } from './Dialog'
 import { Istilah } from './Istilah'
 import { Paket } from './Paket'
+
+const CekHp = lazy(() => import('./CekHp'))
 
 const MODES: [ReadingMode, string, string][] = [
   ['indo', 'Ala Indonesia', 'ching wen'],
@@ -122,6 +124,7 @@ export function Settings({ onClose }: { onClose(): void }) {
     <Dialog title="Pengaturan" onClose={onClose} className="lembar pengaturan">
       <Paket />
       {!paket.terjemah.siap && <Bawaan />}
+      <Suspense fallback={null}><CekHp /></Suspense>
       <Istilah />
       {bisaPasang && (
         <section>

@@ -9,7 +9,7 @@ Penerjemah Indonesia, English, dan Mandarin Taiwan (aksara Tradisional) untuk be
 | **Terjemah** | Ketik, bicara, atau tempel chat; arah bahasanya ditebak dari hurufnya. Pilih bicara ke siapa (siapa saja, tamu, atasan, teman) supaya sopannya pas. Ada arti balik untuk mengecek maksud, peringatan kalau ada angka, hari, larangan, atau bahan pantangan yang hilang, suara normal dan pelan, serta kartu layar penuh untuk ditunjukkan. |
 | **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan, dan arti baliknya tampil di sisimu. |
 | **Foto** | Baca menu, label, papan jalan, jadwal shift, slip gaji, atau tangkapan layar chat. Artinya ditempel di atas foto. Menu bisa dipilih lalu jadi kartu pesanan berbahasa Mandarin. Pantangan seperti babi atau sapi ditandai, tanggal kedaluwarsa Minguo dibaca. |
-| **Frasa** | 279 frasa tiga bahasa, termasuk yang sering *didengar* dari tamu, atasan, dan kasir. Ada sapaan Hokkien, Hakka, dan Atayal. **Latihan** 10 kalimat sekali duduk, diulang dengan jarak makin panjang. |
+| **Frasa** | 465 frasa tiga bahasa, termasuk yang sering *didengar* dari tamu, atasan, dan kasir. Ada sapaan Hokkien, Hakka, dan Atayal. **Latihan** 10 kalimat sekali duduk, diulang dengan jarak makin panjang. |
 | **Saku** | Nomor darurat, kartu alamat untuk sopir, kurs NT$ ke rupiah, cara baca angka, dan pengubah tahun Minguo di kemasan makanan. |
 
 ### Kirim dari LINE dan galeri
@@ -25,6 +25,12 @@ Di **Pengaturan** bisa ditambah nama teman kerja, tempat, atau kata yang sering 
 - Kalau angka, jam, hari, larangan, kata "tidak", atau bahan pantangan dari kalimat asal tidak muncul di hasil, ada peringatan. Di Ngobrol kalimat itu **ditahan**: belum tampil dan belum diucapkan ke lawan bicara sampai kamu mengizinkan.
 - **Tanya dia, benar begini?** menampilkan kartu Mandarin berisi apa yang kamu tangkap, untuk dibenarkan atau dikoreksi lawan bicara.
 - Kalimat soal gaji, kontrak, obat, izin tinggal, dan bahaya diberi pengingat untuk dipastikan dulu.
+
+- Bahasa Indonesia membedakan "sudah makan." dan "sudah makan?" hanya lewat nada, sedangkan Mandarin memakai 嗎. Kalau tidak jelas, ada tombol **Maksudku bertanya** yang menerjemahkan ulang sebagai pertanyaan.
+
+### Cek HP ini
+
+Tombol di **Pengaturan** yang mencoba semuanya langsung di HP: ruang penyimpanan, isi paket (dicocokkan lagi dengan SHA-256, yang rusak dibuang supaya bisa diunduh ulang), suara HP, suara aplikasi yang didengarkan pengenal suara aplikasi sendiri, baca foto, terjemahan, dan mikrofon. Terjemahan dicoba dengan beberapa jumlah inti prosesor, lalu yang tercepat dipakai seterusnya. Kalau HP menutup aplikasi di tengah jalan karena memori penuh, langkahnya tercatat. Laporannya bisa disalin; isinya hanya hasil cek dan tipe HP.
 
 ### Suara Mandarin
 
@@ -46,7 +52,7 @@ Di setiap hasil Mandarin ada tombol untuk mengucapkannya ke mikrofon. HP mencoco
 
 ## Mesin terjemahan
 
-1. **Frasa siap pakai.** Seketika dan tanpa internet.
+1. **Frasa siap pakai.** Seketika, tanpa internet, dan pasti benar. Bahasa chat, urutan kata tanya, dan ratusan cara lain mengucapkannya (`src/data/alias.ts`) juga dikenali, misalnya "toiletnya dmn ya kak".
 2. **Paket terjemahan.** Kalimat bebas diterjemahkan di HP, tanpa internet, akun, atau kunci.
 3. **AI** lewat `/api/translate`, kalau kamu memasang kunci. Saat ada internet, AI didahulukan; kalau macet, paket offline menggantikan.
 4. **Penerjemah bawaan Chrome** (Translator API), di HP yang memilikinya.
@@ -71,10 +77,11 @@ Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartun
 - Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. Di iPhone paket ini belum pernah dicoba dan bisa jadi tidak kuat, jadi yang ditawarkan di layar utama hanya mikrofon dan foto. Baca foto sudah diuji di mesin Safari (WebKit).
 - Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Kecepatan di HP belum diukur.
 - Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
-- Model sekecil ini sering meleset di istilah kerja dan Taiwan, jadi istilah yang cocok dari `src/data/istilah.ts` dikirim bersama kalimatnya. Isinya kata yang terbukti salah saat diuji tanpa bantuan, ditambah bahan makanan pantangan.
+- Model sekecil ini tidak mengenal banyak kata sehari-hari. Lebih dari 5.000 kata diuji satu per satu di dua arah, dan yang jawabannya salah, misalnya bayam menjadi 巴亞姆 atau 膝蓋 menjadi siku, dicatat di `src/data/kosakata.ts` dan `src/data/istilah.ts` (sekitar 2.100 baris, termasuk tempat di Taiwan). Kata yang cocok dikirim bersama kalimatnya, paling banyak delapan.
+- Mesinnya jarang sekali bisa berhenti menjawab. Ada penjaga yang menyalakannya ulang lalu mengulang kalimatnya.
 - Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu.
 - Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel). Hanya benda, sifat, dan waktu yang diperiksa; kata kerja sengaja tidak, karena memaksakannya bisa merusak hasil yang sudah benar.
-- Diuji dengan lebih dari 300 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 40 kalimat terakhir yang belum pernah dipakai, sekitar 3 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
+- Diuji dengan lebih dari 500 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 85 kalimat terakhir yang belum pernah dipakai, 5 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
 - Hasil diberi peringatan kalau angka, hari, larangan, atau bahan seperti babi, sapi, udang, kacang, dan alkohol dari kalimat asal tidak muncul.
 
 ## Menyalakan AI (tidak wajib)

@@ -7,8 +7,9 @@ import { balikLokal, hangatkan, MAX_CHARS, translate, TranslateError } from '../
 import { arahTeks } from '../lib/kiriman'
 import type { Tahap } from '../lib/lokal'
 import { similarPhrases } from '../lib/match'
+import { usePaket } from '../lib/paket'
 import { canListen, listen, primeSpeech, type Listening } from '../lib/speech'
-import { addHistory, useStore } from '../lib/store'
+import { addHistory, setState, useStore } from '../lib/store'
 import { LANGS, type Lang, type Tone, type Translation } from '../lib/types'
 
 export interface Draft {
@@ -36,7 +37,8 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
   onSettings(): void
 }) {
   const { text, from, to, tone, result } = draft
-  const { riwayat } = useStore()
+  const { riwayat, laporan, ajakanCekDitutup } = useStore()
+  const paket = usePaket()
   const [busy, setBusy] = useState(false)
   const [tahap, setTahap] = useState<Tahap | null>(null)
   const [error, setError] = useState<{ msg: string; kode?: string } | null>(null)
@@ -267,8 +269,15 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
             {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
           </div>
         )}
-        {result && <Result t={result} onShow={onShow} onReply={reply} onSettings={onSettings} />}
+        {result && <Result t={result} onShow={onShow} onReply={reply} onTanya={() => void run(result.source.trim() + '?')} onSettings={onSettings} />}
         <Paket utama />
+        {paket.terjemah.siap && paket.suara.siap && !laporan && !ajakanCekDitutup && !result && !busy && (
+          <div className="pesan ajak">
+            <span>Paket offline sudah terpasang. Coba sekali apakah semuanya jalan di HP-mu, sekalian mencari pengaturan tercepat.</span>
+            <button type="button" className="teks" onClick={onSettings}>Cek HP ini</button>
+            <button type="button" className="teks" onClick={() => setState({ ajakanCekDitutup: true })}>Nanti saja</button>
+          </div>
+        )}
         {list.length > 0 && (
           <section className="riwayat">
             <h2>Terakhir diterjemahkan</h2>

@@ -203,6 +203,24 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
   }
 }
 
+/** Mengenali rekaman yang sudah jadi, untuk Cek HP. */
+export async function kenaliRekaman(kode: KodeSuara, x: Float32Array, laju: number): Promise<string> {
+  const w = await siapkan(kode)
+  return new Promise<string>((ok, gagal) => {
+    dengar = (m) => {
+      if (m.t === 'hasil') ok(m.teks)
+      else if (m.t === 'galat') {
+        tutup()
+        gagal(new Error(m.pesan))
+      }
+    }
+    const pcm = ke16k(x, laju)
+    kirim(w, { t: 'mulai', kode })
+    kirim(w, { t: 'pcm', x: pcm }, [pcm.buffer])
+    kirim(w, { t: 'selesai' })
+  }).finally(() => (dengar = null))
+}
+
 /** Memuat model lebih awal, misalnya saat tab Ngobrol dibuka. */
 export function hangatkanSuara(kode: KodeSuara[]) {
   if (suaraSiap()) void Promise.all(kode.map(siapkan)).catch(tutup)

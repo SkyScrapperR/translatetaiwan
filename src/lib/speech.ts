@@ -68,6 +68,27 @@ export async function speak(text: string, lang: Lang, opts: { pelan?: boolean } 
   }
 }
 
+/** Mencoba suara Mandarin bawaan HP sebentar, untuk Cek HP. */
+export async function cobaSuaraHp(): Promise<{ nama: string; lokal: boolean; taiwan: boolean; mulaiMs: number } | 'tidak-ada' | 'diam'> {
+  refresh()
+  const v = pickVoice('zh')
+  if (!synth || !v) return 'tidak-ada'
+  const a = performance.now()
+  const ada = await new Promise<boolean>((ok) => {
+    synth.cancel()
+    const u = new SpeechSynthesisUtterance('你好')
+    u.voice = v
+    u.lang = v.lang
+    const batas = setTimeout(() => ok(false), 4000)
+    const jawab = (x: boolean) => () => (clearTimeout(batas), ok(x))
+    u.onstart = jawab(true)
+    u.onerror = jawab(false)
+    synth.speak(u)
+  })
+  if (!ada) synth.cancel()
+  return ada ? { nama: v.name, lokal: v.localService, taiwan: /tw|hant/i.test(v.lang), mulaiMs: performance.now() - a } : 'diam'
+}
+
 function suaraHp(text: string, lang: Lang, opts: { pelan?: boolean } = {}): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!synth) return reject(new Error('Browser ini tidak punya suara.'))

@@ -167,7 +167,7 @@ async function terjemah(teks, dari, ke) {
   await p.locator('textarea').fill(teks)
   const mulai = Date.now()
   await p.getByRole('button', { name: 'Terjemahkan' }).click()
-  await p.locator('.hasil, .pesan.salah').first().waitFor({ timeout: 90_000 })
+  await p.locator('.hasil, .pesan.salah').first().waitFor({ timeout: 150_000 })
   const ms = Date.now() - mulai
   await p.locator('.balikan').waitFor({ timeout: 60_000 })
   return { hasil: (await riwayat()).text, ms, mesin: await p.locator('.kaki small').innerText() }
@@ -202,6 +202,32 @@ await p.locator('.hasil').waitFor({ timeout: 90_000 })
 const line = (await riwayat()).text
 cek('chat Mandarin dari LINE langsung diartikan, arahnya ditebak sendiri', /Bu Lin/.test(line) && /6[.:]30/.test(line) && /jangan/i.test(line) && !p.url().includes('kiriman'), line)
 await p.screenshot({ path: SHOTS + 'offline-6c-line.png' })
+await ctx.close()
+
+// Cek HP dengan semua paket, lalu mesin yang tiba-tiba berhenti menjawab.
+await tanpaInternet('suara-bising-id2.wav')
+await p.locator('.ajak').waitFor()
+await p.getByRole('button', { name: 'Cek HP ini' }).click()
+t = Date.now()
+await p.getByRole('button', { name: 'Mulai cek' }).click()
+await p.getByRole('button', { name: 'Cek lagi' }).waitFor({ timeout: 240_000 })
+await p.getByRole('button', { name: 'Coba mikrofon' }).click()
+await p.locator('.butir li').filter({ hasText: 'Mikrofon' }).waitFor({ timeout: 60_000 })
+const butir = await p.evaluate(() => JSON.parse(localStorage.getItem('translatetaiwan')).laporan.butir)
+cek('Cek HP: semua kemampuan jalan di browser ini', butir.length === 8 && butir.every((b) => b.hasil === 'baik' || ['simpan', 'suara-hp'].includes(b.kunci)), `${Date.now() - t} ms ` + butir.filter((b) => ['suara', 'foto', 'terjemah', 'mik'].includes(b.kunci)).map((b) => b.ket).join(' | '))
+await p.screenshot({ path: SHOTS + 'offline-6d-cekhp.png' })
+await p.keyboard.press('Escape')
+await terjemah('Ember ini bocor, pakai yang biru.', 'id', 'zh')
+await p.evaluate(() => {
+  // Satu permintaan ke mesin ditelan, jadi jawabannya tidak pernah datang.
+  const asli = Worker.prototype.postMessage
+  Worker.prototype.postMessage = function (m, ...a) {
+    if (m?.verb === 'wllama.action' && !window.ditelan) return void (window.ditelan = true)
+    return asli.call(this, m, ...a)
+  }
+})
+const macet = await terjemah('Selangnya bocor, tolong diganti.', 'id', 'zh')
+cek('mesin yang macet dinyalakan ulang sendiri', (await p.evaluate(() => window.ditelan)) && /水管/.test(macet.hasil), `${macet.hasil} (${macet.ms} ms)`)
 await ctx.close()
 
 // Dapur bising: kipas dan dentang piring, suara orang 5 sampai 8 dB di atasnya.

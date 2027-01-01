@@ -331,6 +331,17 @@ dialog::backdrop { background: rgb(8 18 28 / .6); }
 .pilihan.tegak label { flex: 1 1 8rem; }
 .pilihan.tegak label span { background: var(--muka); height: 100%; }
 .pilihan i { display: block; font-style: normal; font-weight: 500; font-size: .875rem; color: var(--tinta-2); }
+.ajak > span { flex-basis: 100%; }
+.butir { width: 100%; background: var(--muka); border-radius: 8px; }
+.butir li { display: grid; grid-template-columns: auto 1fr; gap: .7rem; padding: .75rem .9rem .65rem; overflow-wrap: anywhere; }
+.butir li + li { border-top: 1px solid var(--batas); }
+.butir svg { margin-top: .1em; color: var(--tinta-2); }
+.butir .baik svg { color: var(--biru); }
+.butir p { font-size: .9375rem; }
+.butir .awas strong::after { content: ' (perlu dilihat)'; font-weight: 500; }
+.butir .gagal strong::after { content: ' (gagal)'; font-weight: 500; }
+.coba-mik { display: grid; gap: .6rem; justify-items: start; width: 100%; }
+.kutip { width: 100%; padding: .75rem .9rem .65rem; background: var(--muka); border-radius: 8px; font-weight: 600; font-size: 1.125rem; }
 progress { width: 100%; height: 12px; accent-color: var(--papan); }
 
 .tunjuk { width: 100vw; height: 100dvh; background: var(--papan); }

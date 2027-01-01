@@ -9,7 +9,7 @@ import type { Lang, Translation } from './types'
  */
 const IDIOM: Record<Lang, RegExp> = {
   // "要不要" bertanya, "不好意思" minta maaf, "差不多" berarti hampir: semuanya bukan penyangkalan.
-  zh: /(.)[不沒]\1|有沒有|是不是|不好意思|對不起|差不多|不錯|不用客氣|不客氣|別客氣|沒關係|沒事|不過|不如|不但|不只|不管|不然|要不然|不久|不同|不少|不得了|不得不|來不及|受不了|忍不住|特別|分別|個別|區別|別的|別人|別處|無線|無糖|無論|無聊|沒問題|不見不散|好不容易|說不定|不一定|不斷|不停|非常|未來|免費|免運|免稅|避免|不舒服|不小心|不要緊|不用錢|不用謝|對不對|好不好/g,
+  zh: /(.)[不沒]\1|有沒有|是不是|不好意思|對不起|差不多|不錯|不用客氣|不客氣|別客氣|沒關係|沒事|不過|不如|不但|不只|不管|不然|要不然|不久|不同|不少|不得了|不得不|來不及|受不了|忍不住|特別|分別|個別|區別|別的|別人|別處|無線|無糖|無論|無聊|沒問題|不見不散|好不容易|說不定|不一定|不斷|不停|非常|未來|免費|免運|免稅|避免|不舒服|不小心|不要緊|不用錢|不用謝|對不對|好不好|胃不好|身體不好/g,
   id: /tidak apa-apa|tidak usah|tidak lama|tidak hanya|bukan hanya|tidak enak badan|tidak sengaja|tidak masalah|apa tidak|atau tidak|atau belum|belum\?|kan tidak|tidak\?|mau tidak|bisa tidak|ada tidak|bukan\?|tidak lagi|jangan-jangan|jangan khawatir|tidak masuk|tidak begitu|tidak terlalu/gi,
   en: /\bno problem\b|\bnot only\b|\bwhy not\b|\bor not\b|n't (?:you|we|they|it|he|she)\b/gi,
 }
@@ -20,9 +20,9 @@ const SANGKAL: Record<Lang, RegExp> = {
 }
 // Bentuk menyangkal yang tidak memakai kata "tidak".
 const LONGGAR: Record<Lang, RegExp> = {
-  zh: /[不沒別勿未無非免禁拒缺壞失]|停用|以外|除了|暫停|還是|罷工/,
-  id: /tidak|bukan|belum|jangan|tanpa|larang|tak |gagal|habis|hilang|rusak|kosong|kurang|mustahil|dilarang|hindari|berhenti|gratis|sungkan|maaf|batal|tutup|selain|kecuali|libur|lupa|susah|sulit|anti/i,
-  en: /\b(?:not|no|never|without|none|cannot|stop|avoid|out of|empty|broken|closed|fail|unable|free|sorry|lost|neither|nothing|nobody|instead)\b|n['’]t\b|\bun\w+|\bin(?:valid|correct)/i,
+  zh: /[不沒別勿未無非免禁拒缺壞失]|停用|以外|除了|暫停|還是|罷工|困難|記得|去冰|去糖|小聲|小心/,
+  id: /tidak|bukan|belum|jangan|tanpa|larang|tak |gagal|habis|hilang|rusak|kosong|kurang|mustahil|dilarang|hindari|berhenti|gratis|sungkan|maaf|batal|tutup|selain|kecuali|libur|lupa|susah|sulit|anti|di luar|salah|ketinggalan|terlewat|telat|terlambat/i,
+  en: /\b(?:not|no|never|without|none|cannot|stop|avoid|out of|empty|broken|closed|fail|unable|free|sorry|lost|neither|nothing|nobody|instead|outside|wrong|missed|late|away)\b|n['’]t\b|\bun\w+|\bin(?:valid|correct)/i,
 }
 
 /** Benar kalau kata "tidak" di kalimat asal lenyap di hasil. Inilah salah paham yang paling berbahaya. */

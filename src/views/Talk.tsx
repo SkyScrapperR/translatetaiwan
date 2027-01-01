@@ -3,6 +3,7 @@ import { ArrowDownUp, CircleHelp, Keyboard, Mic, SendHorizontal, Square, Trash2,
 import { Reading } from '../components/Sign'
 import type { ShowData } from '../components/Show'
 import { balikLokal, hangatkan, translate } from '../lib/engine'
+import { mungkinTanya } from '../lib/match'
 import { kalimatRagu, kartuPastikan, periksaRagu } from '../lib/ragu'
 import { listen, primeSpeech, speak, stopSpeaking, type Listening } from '../lib/speech'
 import { addHistory, setState, useStore } from '../lib/store'
@@ -27,7 +28,7 @@ const KATA: Record<Lang, { mic: string; stop: string; ketik: string; kirim: stri
 }
 let nextId = 1
 
-function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, onError, onKirim, onShow, balik }: {
+function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, onError, onKirim, onTanya, onShow, balik }: {
   who: Who
   lang: Lang
   messages: Message[]
@@ -39,6 +40,7 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
   onSend(t: string): void
   onError(msg: string): void
   onKirim(m: Message): void
+  onTanya(m: Message): void
   onShow(d: ShowData): void
   balik: boolean
 }) {
@@ -64,7 +66,7 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
               {own && m.error && <p className="gagal">{m.error}</p>}
               {/* Di sisi saya, kalimat Mandarin yang diucapkan HP ikut tampil supaya bisa ditiru. */}
               {who === 'saya' && own && m.t?.to === 'zh' && <Reading text={m.t.text} />}
-              {who === 'saya' && own && m.t?.back && <p className="arti-balik"><span>Artinya balik</span> {m.t.back}</p>}
+              {who === 'saya' && own && m.t?.back && <p className="arti-balik"><span>{m.t.engine === 'frasa' ? 'Dipakai frasa' : 'Artinya balik'}</span> {m.t.back}</p>}
               {ragu.map((r) => <p key={r} className="pesan awas"><TriangleAlert /> <span>{r}</span></p>)}
               {who === 'saya' && m.tahan && (
                 <div className="tahan">
@@ -72,7 +74,10 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
                   <button type="button" className="kedua" onClick={() => onKirim(m)}>Sudah benar, sampaikan</button>
                 </div>
               )}
-              {who === 'saya' && !own && m.t?.back && (
+              {who === 'saya' && own && m.t && m === messages.at(-1) && mungkinTanya(m.source, lang) && (
+                <button type="button" className="teks tanya" onClick={() => onTanya(m)}><CircleHelp /> Maksudku bertanya</button>
+              )}
+              {who === 'saya' && !own && m.t?.back && m.t.engine !== 'frasa' && (
                 <button type="button" className="teks tanya" onClick={() => onShow({ text: kartuPastikan(m.t!.back!), lang: 'zh', sumber: `Aku menangkapnya: ${m.t!.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
               )}
               {m.t && !m.tahan && (
@@ -154,6 +159,13 @@ export function Talk({ messages, setMessages, onShow }: { messages: Message[]; s
     speak(pesan.t!.text, pesan.t!.to).catch((e) => setErr({ who: 'saya', msg: e.message }))
   }
 
+  /** Kalimat yang tadinya dikira pernyataan disampaikan ulang sebagai pertanyaan. */
+  function tanyakan(pesan: Message) {
+    primeSpeech()
+    setMessages((m) => m.filter((x) => x.id !== pesan.id))
+    void send('saya', pesan.source.trim() + '?')
+  }
+
   function toggleMic(who: Who) {
     if (aktif === who) return mic.current?.stop()
     mic.current?.cancel()
@@ -195,6 +207,7 @@ export function Talk({ messages, setMessages, onShow }: { messages: Message[]; s
       }}
       onError={(msg) => setErr({ who: 'saya', msg })}
       onKirim={sampaikan}
+      onTanya={tanyakan}
       onShow={onShow}
       balik={who === 'dia' && putar}
     />

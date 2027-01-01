@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, CircleHelp, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
+import { mungkinTanya } from '../lib/match'
 import { kalimatRagu, kartuPastikan, periksaRagu, topikPenting } from '../lib/ragu'
 import { speak } from '../lib/speech'
 import { isSaved, toggleSaved, useStore } from '../lib/store'
@@ -16,7 +17,7 @@ const MESIN: Record<Engine, string> = {
   mymemory: 'Diterjemahkan MyMemory, mesin cadangan. Cek artinya sebelum dipakai.',
 }
 
-export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onSettings?(): void; bacaan?: string }) {
+export function Result({ t, onShow, onReply, onTanya, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onTanya?(): void; onSettings?(): void; bacaan?: string }) {
   const s = useStore()
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
@@ -64,13 +65,14 @@ export function Result({ t, onShow, onReply, onSettings, bacaan }: { t: Translat
           {onSettings && <button type="button" className="teks" onClick={onSettings}>{s.kunciGroq ? 'Periksa kunci' : 'Pasang AI'}</button>}
         </p>
       )}
+      {onTanya && mungkinTanya(t.source, t.from) && <p className="pastikan"><button type="button" className="teks" onClick={onTanya}><CircleHelp /> Maksudku bertanya: “{t.source.trim()}?”</button></p>}
       {t.back && (
         <p className="balikan" lang={LANGS[t.from].html}>
-          <strong lang="id">Kalau diterjemahkan balik</strong>
+          <strong lang="id">{t.engine === 'frasa' ? 'Dipakai frasa yang sudah pasti' : 'Kalau diterjemahkan balik'}</strong>
           {t.back}
         </p>
       )}
-      {t.back && t.from === 'zh' && (
+      {t.back && t.from === 'zh' && t.engine !== 'frasa' && (
         <div className={penting ? 'pesan penting' : 'pastikan'}>
           {penting && <span>Ini soal penting. Pastikan dulu ke orangnya sebelum kamu setuju atau bertindak.</span>}
           <button type="button" className="teks" onClick={() => onShow({ text: kartuPastikan(t.back!), lang: 'zh', sumber: `Aku menangkapnya: ${t.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
