@@ -1,4 +1,5 @@
-import { betulkanEjaan, istilah, rapikan, susunPerintah } from './istilah'
+import { awalan, betulkanEjaan, istilah, rapikan, susunPerintah } from './istilah'
+import { cariFrasa } from './match'
 import { kataLepas } from './periksa'
 import type { Lang } from './types'
 
@@ -13,7 +14,9 @@ export interface Alur {
  * Satu bagian teks: terjemahkan, periksa kata pentingnya, dan kalau ada yang hilang ulangi sekali dengan kata itu
  * sebagai istilah. Hasil kedua hanya dipakai kalau memang lebih lengkap.
  */
-export async function terjemahBagian(bagian: string, from: Lang, to: Lang, o: Alur): Promise<string> {
+export async function terjemahBagian(asal: string, from: Lang, to: Lang, o: Alur): Promise<string> {
+  const [depan, bagian] = awalan(asal)
+  if (depan) return depan + (cariFrasa(bagian, from, to)?.teks ?? (await terjemahBagian(bagian, from, to, o)))
   const acuan = istilah(bagian, from, to, o.sendiri)
   const bersihkan = async (mentah: string, pakai: [string, string][]) => {
     const t = rapikan(mentah, bagian, to, o.sopan)

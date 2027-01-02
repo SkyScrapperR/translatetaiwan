@@ -1,4 +1,5 @@
 import { ALIAS } from '../data/alias'
+import { jawabPendek } from '../data/pendek'
 import { PHRASES, type Phrase } from '../data/phrases'
 import { bakukan } from './bahasa-chat'
 import type { Lang } from './types'
@@ -34,6 +35,7 @@ const HIAS: Record<Lang, RegExp> = {
 const SAMA_ID: Record<string, string> = { aku: 'saya', anda: 'kamu', kalian: 'kamu', bill: 'bon', nota: 'bon', bayarnya: 'bayar', ponsel: 'hp', mengerti: 'paham', ngerti: 'paham', ingin: 'mau', sangat: 'sekali' }
 // "gajiku" sama dengan "gaji saya". Kata bendanya didaftar, supaya "buku" dan "bangku" tidak ikut terpotong.
 const MILIK = /(?<!\p{L})(gaji|paspor|hp|kamar|kunci|tas|dompet|tangan|kaki|perut|kepala|dada|kontrak|nama|barang|baju|teman|makanan|pesanan|koper|magang|kerjaan)ku(?!\p{L})/gu
+const SAMA_EN: [RegExp, string][] = [[/\b(?:toilet|bathroom|washroom|lavatory)\b/g, 'restroom'], [/\bwhere s\b|\bwheres\b/g, 'where is'], [/\bwhat s\b|\bwhats\b/g, 'what is'], [/\bit s\b/g, 'it is'], [/\bi d like\b/g, 'i want'], [/\bi m\b/g, 'i am']]
 const TANYA_ID = /(?<!\p{L})(jam berapa|berapa lama|berapa menit|berapa|di mana|ke mana|dari mana|kapan|bagaimana)(?!\p{L})/gu
 const KATA_TANYA: Record<Lang, RegExp> = {
   id: /(?<!\p{L})(?:apa(?!-apa)|apakah|berapa|mana|kapan|siapa|bagaimana|kenapa|mengapa)(?!\p{L})|^(?:bisa|boleh)(?!\p{L})|(?<=\S )(?:tidak|belum|kan|bukan)[\s.?!]*$/iu,
@@ -58,7 +60,7 @@ export function mungkinTanya(text: string, lang: Lang): boolean {
 function longgar(text: string, lang: Lang): string {
   if (lang === 'zh') return normalize(text, 'zh').replace(/您/g, '你').replace(HIAS.zh, '').replace(/^請問(?=..)/u, '')
   const n = normalize(lang === 'id' ? bakukan(text) : text, lang).replace(HIAS[lang], ' ').replace(/ +/g, ' ').trim()
-  if (lang !== 'id') return n
+  if (lang === 'en') return SAMA_EN.reduce((s, [a, b]) => s.replace(a, b), n)
   const kata = n.replace(MILIK, '$1 saya').split(' ').map((w) => SAMA_ID[w] ?? (w.length > 6 && w.endsWith('nya') ? w.slice(0, -3) : w)).join(' ')
   // Kata tanya boleh di depan atau di belakang: "berapa harganya" sama dengan "harganya berapa".
   const t = [...kata.matchAll(TANYA_ID)]
@@ -100,7 +102,8 @@ function beda(text: string, p: Phrase, lang: Lang): boolean {
 
 export interface Cocok {
   teks: string
-  frasa: Phrase
+  /** Tidak ada kalau yang cocok hanya jawaban satu kata. */
+  frasa?: Phrase
   /** Bunyi frasa aslinya, kalau kalimat pengguna tidak persis sama. */
   asli?: string
 }
@@ -116,6 +119,8 @@ function satuFrasa(text: string, from: Lang, to: Lang): Cocok | undefined {
 // Pembuka dan penutup yang artinya pasti, supaya sisanya tetap bisa memakai frasa yang sudah benar.
 const PEMBUKA: [RegExp, Record<Lang, string>][] = [
   [/^(?:permisi|maaf)(?:\s+(?:ya|kak|pak|bu|mas|mbak))?[, ]+(?=\S+ \S)/iu, { id: 'Maaf, ', en: 'Excuse me, ', zh: '不好意思，' }],
+  [/^(?:excuse me|sorry)[, ]+(?=\S+ \S)/iu, { id: 'Maaf, ', en: 'Excuse me, ', zh: '不好意思，' }],
+  [/^(?:hello|hi)[, ]+(?=\S+ \S)/iu, { id: 'Halo, ', en: 'Hello, ', zh: '你好，' }],
   [/^(?:halo|hai)(?:\s+(?:kak|pak|bu|mas|mbak))?[, ]+(?=\S+ \S)/iu, { id: 'Halo, ', en: 'Hello, ', zh: '你好，' }],
   [/^不好意思[，, ]*(?=..)/u, { id: 'Maaf, ', en: 'Excuse me, ', zh: '不好意思，' }],
   [/^[你您]好[，, ]+(?=..)/u, { id: 'Halo, ', en: 'Hello, ', zh: '你好，' }],
@@ -123,15 +128,32 @@ const PEMBUKA: [RegExp, Record<Lang, string>][] = [
 
 const kecil = (s: string) => (/^(?:I\b|\p{Lu}{2}|Wi-Fi)/u.test(s) ? s : s[0]!.toLowerCase() + s.slice(1))
 
+const TAWA: Record<Lang, [RegExp, string]> = {
+  id: [/^(?:(?:ha|he|hi|wk|kw|xi){2,}\p{L}?\P{L}*)+$/iu, 'Hahaha'],
+  en: [/^(?:(?:ha|he){2,}h?|lol|lmao)\P{L}*$/iu, 'Hahaha'],
+  zh: [/^[哈呵嘿嘻ㄏ]{2,}\P{L}*$/u, '哈哈哈'],
+}
+
+function satuKata(text: string, from: Lang, to: Lang): Cocok | undefined {
+  if (text.length > 40) return
+  if (TAWA[from][0].test(text)) return { teks: TAWA[to][1] }
+  const n = normalize(from === 'id' ? bakukan(text) : text, from).replace(/(?<!\p{L})aku(?!\p{L})/gu, 'saya')
+  const tanya = /[?？]\s*$/.test(text)
+  for (const k of [n, n.replace(HIAS[from], ' ').replace(/ +/g, ' ').trim()]) {
+    const teks = k && jawabPendek(k, from, to, tanya)
+    if (teks) return { teks }
+  }
+}
+
 /** Mencari terjemahan yang sudah pasti benar di daftar frasa, termasuk kalau kata-katanya sedikit berbeda. */
 export function cariFrasa(text: string, from: Lang, to: Lang): Cocok | undefined {
   const t = text.trim()
-  const utuh = satuFrasa(t, from, to)
+  const utuh = satuFrasa(t, from, to) ?? satuKata(t, from, to)
   if (utuh || t.length > 200) return utuh
   for (const [pola, kata] of PEMBUKA) {
     const depan = t.match(pola)?.[0]
-    const isi = depan && satuFrasa(t.slice(depan.length), from, to)
-    if (isi) return { ...isi, asli: kata[from] + (from === 'zh' ? isi.frasa.zh : kecil(isi.frasa[from])), teks: to === 'zh' ? kata.zh + isi.teks.replace(/^不好意思，/, '') : kata[to] + kecil(isi.teks) }
+    const isi = depan ? satuFrasa(t.slice(depan.length), from, to) : undefined
+    if (isi?.frasa) return { ...isi, asli: kata[from] + (from === 'zh' ? isi.frasa.zh : kecil(isi.frasa[from])), teks: to === 'zh' ? kata.zh + isi.teks.replace(/^不好意思，/, '') : kata[to] + kecil(isi.teks) }
   }
 }
 

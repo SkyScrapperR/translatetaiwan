@@ -7,7 +7,7 @@ Penerjemah Indonesia, English, dan Mandarin Taiwan (aksara Tradisional) untuk be
 | Tab | Kegunaan |
 |---|---|
 | **Terjemah** | Ketik, bicara, atau tempel chat; arah bahasanya ditebak dari hurufnya. Pilih bicara ke siapa (siapa saja, tamu, atasan, teman) supaya sopannya pas. Ada arti balik untuk mengecek maksud, peringatan kalau ada angka, hari, larangan, atau bahan pantangan yang hilang, suara normal dan pelan, serta kartu layar penuh untuk ditunjukkan. |
-| **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan, dan arti baliknya tampil di sisimu. |
+| **Ngobrol** | Layar dibagi dua dan sisi atas terbalik, jadi HP cukup ditaruh di antara dua orang. Hasilnya langsung diucapkan, dan arti baliknya tampil di sisimu. Layar tidak mati sendiri, dan pesan yang gagal bisa dicoba lagi. |
 | **Foto** | Baca menu, label, papan jalan, jadwal shift, slip gaji, atau tangkapan layar chat. Artinya ditempel di atas foto. Menu bisa dipilih lalu jadi kartu pesanan berbahasa Mandarin. Pantangan seperti babi atau sapi ditandai, tanggal kedaluwarsa Minguo dibaca. |
 | **Frasa** | 465 frasa tiga bahasa, termasuk yang sering *didengar* dari tamu, atasan, dan kasir. Ada sapaan Hokkien, Hakka, dan Atayal. **Latihan** 10 kalimat sekali duduk, diulang dengan jarak makin panjang. |
 | **Saku** | Nomor darurat, kartu alamat untuk sopir, kurs NT$ ke rupiah, cara baca angka, dan pengubah tahun Minguo di kemasan makanan. |
@@ -60,7 +60,7 @@ Di setiap hasil Mandarin ada tombol untuk mengucapkannya ke mikrofon. HP mencoco
 
 ## Paket offline
 
-Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartunya hilang. Unduhan bisa dijeda dan dilanjutkan, dan tiap potongan 16 MB dicek dengan SHA-256. Yang kecil diunduh lebih dulu, dan bisa dipasang sendiri.
+Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartunya hilang. Unduhan bisa dijeda dan dilanjutkan, dan tiap potongan 16 MB dicek dengan SHA-256. Yang kecil diunduh lebih dulu, dan bisa dipasang sendiri. Kalau sinyal putus, unduhan berlanjut sendiri saat tersambung lagi. Kalau HP pindah dari Wi-Fi ke kuota, unduhan berhenti dan baru jalan lagi setelah kamu mengizinkan.
 
 | Paket | Ukuran | Isi |
 |---|---|---|
@@ -77,11 +77,11 @@ Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartun
 - Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. Di iPhone paket ini belum pernah dicoba dan bisa jadi tidak kuat, jadi yang ditawarkan di layar utama hanya mikrofon dan foto. Baca foto sudah diuji di mesin Safari (WebKit).
 - Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Kecepatan di HP belum diukur.
 - Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
-- Model sekecil ini tidak mengenal banyak kata sehari-hari. Lebih dari 5.000 kata diuji satu per satu di dua arah, dan yang jawabannya salah, misalnya bayam menjadi 巴亞姆 atau 膝蓋 menjadi siku, dicatat di `src/data/kosakata.ts` dan `src/data/istilah.ts` (sekitar 2.100 baris, termasuk tempat di Taiwan). Kata yang cocok dikirim bersama kalimatnya, paling banyak delapan.
+- Model sekecil ini tidak mengenal banyak kata sehari-hari. Lebih dari 5.000 kata diuji satu per satu di dua arah, dan yang jawabannya salah, misalnya bayam menjadi 巴亞姆 atau 膝蓋 menjadi siku, dicatat di `src/data/kosakata.ts` dan `src/data/istilah.ts` (sekitar 2.200 baris, termasuk tempat di Taiwan). Padanan English untuk sekitar 400 kata ada di `src/data/kosakata-en.ts`. Kata yang cocok dikirim bersama kalimatnya, paling banyak delapan.
 - Mesinnya jarang sekali bisa berhenti menjawab. Ada penjaga yang menyalakannya ulang lalu mengulang kalimatnya.
-- Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu.
+- Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu. Kalimat lisan yang panjang dipotong di kata sambung, nomor daftar serta nama pengirim chat LINE dibiarkan utuh, dan balasan satu dua kata dijawab dari daftar di `src/data/pendek.ts`.
 - Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel). Hanya benda, sifat, dan waktu yang diperiksa; kata kerja sengaja tidak, karena memaksakannya bisa merusak hasil yang sudah benar.
-- Diuji dengan lebih dari 500 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 85 kalimat terakhir yang belum pernah dipakai, 5 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
+- Diuji dengan lebih dari 800 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 70 kalimat terakhir yang belum pernah dipakai, 6 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
 - Hasil diberi peringatan kalau angka, hari, larangan, atau bahan seperti babi, sapi, udang, kacang, dan alkohol dari kalimat asal tidak muncul.
 
 ## Menyalakan AI (tidak wajib)
@@ -134,6 +134,7 @@ Variabel yang tersedia ada di `.env.example`.
 - Tanda pantangan di menu adalah tebakan dari nama masakan. Untuk alergi, selalu tanya penjual.
 - Baca foto diuji dengan foto kamera asli dari kumpulan data [CC-OCR](https://huggingface.co/datasets/wulipc/CC-OCR): 84% huruf ketemu di foto jalanan dan 92% di dokumen, dengan 91 sampai 95% di antaranya benar. Kebanyakan fotonya dari Tiongkok. Untuk aksara Taiwan dipakai 900 potongan foto dari [TC-STR](https://github.com/GitYCC/traditional-chinese-text-recogn-dataset): 98,1% huruf benar dan 94,4% kata benar seluruhnya.
 - Mikrofon offline diuji dengan rekaman penutur Taiwan dan Indonesia, serta suara buatan yang dicampur bising dapur. Di tempat bising satu dua kata bisa salah dengar, jadi dekatkan HP ke mulut.
+- Mikrofon offline kadang salah menghitung nol. Dari 50 jumlah uang berbahasa Indonesia yang diucapkan suara buatan, 8 salah, misalnya "seratus dua puluh ribu" menjadi 12000. Karena itu setiap jumlah yang didengar tanpa internet ditulis ulang dengan kata untuk dipastikan, dan di Ngobrol ditahan dulu sebelum disampaikan.
 - Belum diuji di HP sungguhan, hanya di Chrome, Firefox, dan WebKit di komputer dengan ukuran layar HP.
 - Frasa ditulis dan diperiksa dengan bantuan AI dan tes otomatis, belum oleh penutur asli. Ejaan Hakka dan Atayal bisa berbeda antar daerah.
 

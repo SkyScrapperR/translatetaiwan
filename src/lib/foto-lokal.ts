@@ -80,21 +80,37 @@ export async function bacaLokal(file: Blob, signal: AbortSignal, maju: (n: numbe
     throw new TranslateError('gagal', 'Pembaca foto gagal dinyalakan. Tutup aplikasi lain, lalu coba lagi.')
   }
   signal.throwIfAborted()
+  let penjaga: ReturnType<typeof setTimeout> | undefined
   const { baris, putar, w: lebar, h: tinggi } = await new Promise<{ baris: Baris[]; putar: Putaran; w: number; h: number }>((ok, gagal) => {
     const batal = () => {
       tutup()
       gagal(new DOMException('dibatalkan', 'AbortError'))
     }
     signal.addEventListener('abort', batal, { once: true })
+    // Pekerja yang mati atau macet tidak mengirim pesan, jadi ditunggu paling lama 45 detik per langkah.
+    const buntu = () => {
+      signal.removeEventListener('abort', batal)
+      tutup()
+      gagal(new TranslateError('gagal', 'Pembaca foto berhenti di tengah. Tutup aplikasi lain, lalu coba lagi.'))
+    }
+    const jaga = () => {
+      clearTimeout(penjaga)
+      penjaga = setTimeout(buntu, 45_000)
+    }
+    jaga()
+    w.onerror = buntu
     w.onmessage = (e: MessageEvent<DariFoto>) => {
       const m = e.data
-      if (m.t === 'maju') return maju(m.n, m.dari)
+      if (m.t === 'maju') {
+        jaga()
+        return maju(m.n, m.dari)
+      }
       signal.removeEventListener('abort', batal)
       if (m.t === 'hasil') ok(m)
       else gagal(new TranslateError('gagal', 'Foto gagal dibaca. Coba foto lebih dekat dan terang.'))
     }
     w.postMessage({ t: 'baca', gambar: { data: g.data, w: g.width, h: g.height } } satisfies KeFoto, [g.data.buffer])
-  })
+  }).finally(() => clearTimeout(penjaga))
   istirahat = setTimeout(tutup, 60_000)
   // Tanpa ini tanda pantangan bisa lolos: 鱼 tidak dikenali sebagai ikan.
   const { keTradisional } = await import('./tradisional')

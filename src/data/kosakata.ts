@@ -540,7 +540,8 @@ tukang ledeng=水電工
 tukang listrik=水電工
 tukang cuci piring=洗碗工
 es=冰塊
-es teh|es teh tawar=無糖冰紅茶
+es teh=冰紅茶
+es teh tawar=無糖冰紅茶
 es teh manis=甜冰紅茶
 es jeruk=冰柳橙汁
 es kopi=冰咖啡
@@ -810,6 +811,8 @@ kartu pos=明信片
 perangko=郵票
 tidak jadi pergi|batal pergi=不去了
 obat nyamuk=蚊香
+lucu=好好笑
+bayi lucu|bayi itu lucu|anak itu lucu|anjing itu lucu|kucing itu lucu=好可愛
 `
 /**
  * Arah sebaliknya: kata Mandarin yang arti Indonesianya salah saat diuji sendirian, misalnya 膝蓋 menjadi siku,
@@ -1429,6 +1432,13 @@ OK繃=plester
 大前天=tiga hari yang lalu
 曬一曬=dijemur
 寶特瓶=botol plastik
+收到=sudah saya terima
+很機車|好機車|機車耶=menyebalkan sekali
+放我鴿子=tidak datang padahal sudah janji
+放鴿子=tidak datang padahal sudah janji
+大人=orang dewasa
+小孩=anak
+公休=tutup, libur
 `
 export const KOSAKATA: [id: string, zh: string][] = ISI.trim().split('\n').map((b) => b.split('=') as [string, string])
 export const KOSAKATA_ZH: [zh: string, id: string][] = ISI_ZH.trim().split('\n').map((b) => b.split('=') as [string, string])

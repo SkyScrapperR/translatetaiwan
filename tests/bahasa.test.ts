@@ -78,7 +78,7 @@ describe('pencocokan frasa', () => {
       for (const v of varian) {
         const zh = /\p{Script=Han}/u.test(v)
         const c = zh ? cariFrasa(v, 'zh', 'id') : cariFrasa(v + (p?.id.endsWith('?') ? '?' : ''), 'id', 'zh')
-        if (!p || c?.frasa !== p) salah.push(`${v} harusnya ${frasa}, dapat ${c?.frasa.id}`)
+        if (!p || c?.frasa !== p) salah.push(`${v} harusnya ${frasa}, dapat ${c?.frasa?.id ?? c?.teks}`)
       }
     }
     expect(salah).toEqual([])

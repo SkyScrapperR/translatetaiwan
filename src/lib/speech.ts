@@ -163,7 +163,8 @@ export interface Listening {
 }
 export interface Dengar {
   interim(t: string): void
-  done(t: string): void
+  /** `diHp` berarti dikenali paket suara di HP, bukan layanan browser. */
+  done(t: string, diHp?: boolean): void
   error(msg: string): void
   /** Pemberitahuan selagi masih mendengarkan, misalnya pindah ke paket suara. */
   kabar?(msg: string): void
@@ -204,6 +205,17 @@ export function listen(lang: Lang, on: Dengar): Listening | null {
   }
 }
 
+/** Sebagian HP Android mengirim potongan yang mengulang dari awal: "halo", "halo apa", "halo apa kabar". */
+export function gabungHasil(potong: string[], lang: Lang): string {
+  let t = ''
+  for (const x of potong.map((p) => p.replace(/\s+/g, ' ').trim())) {
+    if (!x) continue
+    if (t && x.toLowerCase().startsWith(t.toLowerCase())) t = x
+    else t += (t && lang !== 'zh' ? ' ' : '') + x
+  }
+  return t
+}
+
 /** Batas tunggu sebelum pengenal browser dianggap macet: setelah orang mulai bicara, dan setelah ia selesai. */
 const TUNGGU_KATA = 4000
 const TUNGGU_AKHIR = 5000
@@ -216,6 +228,9 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
   r.maxAlternatives = 1
   let text = ''
   let over = false
+  let dihenti = false
+  let adaSuara = false
+  const mulai = performance.now()
   let jaga: ReturnType<typeof setTimeout> | undefined
   const finish = (fn: () => void) => {
     if (over) return
@@ -248,10 +263,15 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
     clearTimeout(jaga)
     if (!over) jaga = setTimeout(macet, ms)
   }
-  r.onspeechstart = () => text || pasangJaga(TUNGGU_KATA)
+  r.onspeechstart = () => {
+    adaSuara = true
+    if (!text) pasangJaga(TUNGGU_KATA)
+  }
   r.onspeechend = () => pasangJaga(TUNGGU_AKHIR)
   r.onresult = (e) => {
-    text = Array.from(e.results, (x) => x[0]!.transcript).join(lang === 'zh' ? '' : ' ').replace(/ {2,}/g, ' ').trim()
+    // Potongan terakhir bisa datang setelah dibatalkan, lalu menimpa kalimat yang sedang diketik.
+    if (over) return
+    text = gabungHasil(Array.from(e.results, (x) => x[0]!.transcript), lang)
     pasangJaga(10_000)
     on.interim(text)
   }
@@ -260,7 +280,12 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
     if (pindah && ['network', 'service-not-allowed', 'language-not-supported'].includes(e.error)) return finish(pindah)
     finish(() => on.error(PESAN[e.error] ?? 'Input suara gagal. Ketik saja dulu, atau pakai mikrofon di keyboard.'))
   }
-  r.onend = () => finish(() => on.done(text))
+  r.onend = () => {
+    if (text || dihenti) return finish(() => on.done(text))
+    // Berhenti seketika tanpa mendengar apa pun berarti layanannya yang tidak jalan, bukan orangnya yang diam.
+    if (pindah && !adaSuara && performance.now() - mulai < 1500) return finish(pindah)
+    finish(() => on.error(PESAN['no-speech']!))
+  }
   try {
     r.start()
   } catch {
@@ -269,6 +294,7 @@ function dengarBrowser(lang: Lang, on: Dengar, pindah?: () => void): Listening |
   }
   return {
     stop: () => {
+      dihenti = true
       r.stop()
       pasangJaga(TUNGGU_AKHIR)
     },

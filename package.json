@@ -1,7 +1,7 @@
 {
   "name": "translatetaiwan",
   "private": true,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "description": "Penerjemah Indonesia, English, dan Mandarin Taiwan untuk kerja dan jalan-jalan di Taiwan",
   "engines": {

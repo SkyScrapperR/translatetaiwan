@@ -56,6 +56,166 @@ async function uji(nama, fn) {
   console.log(`ok ${++n} ${nama}`)
 }
 
+// Pemakaian yang tidak rapi: jari cepat, pindah layar di tengah, data rusak, dan dua jendela sekaligus.
+await uji('mikrofon menyala lalu Terjemahkan ditekan: hasilnya satu, mengetik mematikan mikrofon', async () => {
+  const s = await open()
+  await s.p.evaluate(() => {
+    window.berhenti = 0
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() {
+        setTimeout(() => {
+          const r = [{ transcript: 'Nasinya masih ada? Saya mau dua porsi' }]
+          this.onresult({ results: [r] })
+        }, 20)
+      }
+      stop() {
+        setTimeout(() => this.onend(), 30)
+      }
+      abort() {
+        window.berhenti++
+      }
+    }
+  })
+  await s.p.getByRole('button', { name: 'Bicara Indonesia' }).click()
+  await s.p.waitForFunction(() => document.querySelector('textarea').value.startsWith('Nasinya'))
+  await s.p.getByRole('button', { name: 'Terjemahkan' }).click()
+  await s.p.locator('.hasil').waitFor()
+  await s.p.waitForTimeout(300)
+  assert.equal(await s.p.evaluate(() => JSON.parse(localStorage.translatetaiwan).riwayat.length), 1)
+  assert.equal(await s.p.locator('.mic.nyala').count(), 0)
+  await s.p.getByRole('button', { name: 'Bicara Indonesia' }).click()
+  await s.p.fill('textarea', 'aku ketik saja')
+  assert.equal(await s.p.evaluate(() => window.berhenti), 1)
+  assert.equal(await s.p.locator('.mic.nyala').count(), 0)
+  assert.equal(await s.p.inputValue('textarea'), 'aku ketik saja')
+  await s.ctx.close()
+})
+
+await uji('pindah tab di tengah terjemahan: hasilnya tetap ada, yang ditinggal tidak bersuara', async () => {
+  const s = await open()
+  await s.ctx.route('**/api/translate', async (r) => {
+    await new Promise((ok) => setTimeout(ok, 700))
+    await r.continue()
+  })
+  await s.p.fill('textarea', 'Nasinya masih ada? Saya mau dua porsi')
+  await s.p.keyboard.press('Enter')
+  await tab(s.p, 'Frasa')
+  await s.p.waitForTimeout(1200)
+  await tab(s.p, 'Terjemah')
+  await s.p.locator('.hasil').waitFor({ timeout: 1000 })
+  // Terjemahkan ditekan tiga kali cepat tetap satu hasil.
+  await s.p.fill('textarea', 'besok shuttle jam 8.50 ya')
+  for (let i = 0; i < 3; i++) await s.p.keyboard.press('Enter')
+  await s.p.locator('.hasil').waitFor()
+  assert.equal(await s.p.evaluate(() => JSON.parse(localStorage.translatetaiwan).riwayat.length), 2)
+  await tab(s.p, 'Ngobrol')
+  await s.p.getByRole('button', { name: 'Ketuk lalu bicara' }).click()
+  await s.p.locator('.sisi.saya .kata').waitFor()
+  await tab(s.p, 'Saku')
+  await s.p.waitForTimeout(1200)
+  assert.deepEqual(await s.p.evaluate(() => window.diucapkan), [])
+  await tab(s.p, 'Ngobrol')
+  await s.p.locator('.sisi.dia').getByText('請問還有飯嗎').waitFor()
+  await s.ctx.close()
+})
+
+await uji('ngobrol: layar tetap menyala, kalimat yang gagal bisa diulang', async () => {
+  const s = await open()
+  await s.p.evaluate(() => {
+    window.layar = 0
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => (window.layar++, { released: false, release: async () => void window.layar-- }) } })
+  })
+  let mati = true
+  await s.ctx.route('**/api/translate', (r) => (mati ? r.abort() : r.continue()))
+  await tab(s.p, 'Ngobrol')
+  await s.p.waitForFunction(() => window.layar === 1)
+  await s.p.getByRole('button', { name: 'Ketuk lalu bicara' }).click()
+  await s.p.getByRole('button', { name: 'Coba lagi' }).waitFor()
+  mati = false
+  await s.p.getByRole('button', { name: 'Coba lagi' }).click()
+  await s.p.locator('.sisi.dia').getByText('請問還有飯嗎').waitFor()
+  assert.equal(await s.p.locator('.sisi.saya .kata').count(), 1)
+  await tab(s.p, 'Saku')
+  await s.p.waitForFunction(() => window.layar === 0)
+  await s.ctx.close()
+})
+
+await uji('data tersimpan rusak tetap bisa dibuka, dua jendela tidak saling menimpa', async () => {
+  const s = await open()
+  await s.p.evaluate(() => localStorage.setItem('translatetaiwan', JSON.stringify({ riwayat: 'rusak', simpanan: [null, 3], kartu: 9, pantangan: null, istilah: [1] })))
+  await s.p.reload()
+  for (const t of ['Terjemah', 'Ngobrol', 'Foto', 'Frasa', 'Saku']) await tab(s.p, t)
+  assert.equal(await s.p.getByText('Layar ini gagal dibuka').count(), 0)
+  await s.p.evaluate(() => localStorage.setItem('translatetaiwan', '{rusak'))
+  await s.p.reload()
+  await tab(s.p, 'Terjemah')
+  const q = await s.ctx.newPage()
+  await q.goto(URL_)
+  await q.fill('textarea', 'gak makan babi')
+  await q.keyboard.press('Enter')
+  await q.locator('.hasil').waitFor()
+  await s.p.fill('textarea', 'terima kasih')
+  await s.p.keyboard.press('Enter')
+  await s.p.locator('.hasil').waitFor()
+  assert.equal(await s.p.evaluate(() => JSON.parse(localStorage.translatetaiwan).riwayat.length), 2)
+  await s.ctx.close()
+})
+
+await uji('penyimpanan penuh: pengaturan tetap tercatat', async () => {
+  const s = await open()
+  await s.p.evaluate(() => {
+    const t = (i) => ({ source: 'kalimat ' + i, text: '字'.repeat(4000), from: 'id', to: 'zh', engine: 'paket', at: i })
+    localStorage.setItem('translatetaiwan', JSON.stringify({ riwayat: Array.from({ length: 200 }, (_, i) => t(i)) }))
+    let n = 0
+    try {
+      for (; ; n++) localStorage.setItem('isi' + n, 'x'.repeat(100_000))
+    } catch {
+      /* sudah penuh */
+    }
+  })
+  await s.p.reload()
+  await s.p.fill('textarea', 'makasih ya ' + 'kak')
+  await s.p.keyboard.press('Enter')
+  await s.p.locator('.hasil').waitFor()
+  for (let i = 0; i < 3; i++) await s.p.evaluate(() => localStorage.setItem('isi0', 'x'.repeat(100_000)))
+  await tab(s.p, 'Ngobrol')
+  await s.p.getByRole('button', { name: 'Suara' }).click()
+  assert.equal(await s.p.evaluate(() => JSON.parse(localStorage.translatetaiwan).suaraOtomatis), false)
+  await s.ctx.close()
+})
+
+await uji('data seluler: unduhan besar ditanyakan dulu, Wi-Fi putus membuatnya dijeda', async () => {
+  const s = await open()
+  await s.ctx.addInitScript(() => {
+    const c = Object.assign(new EventTarget(), { type: 'cellular', effectiveType: '4g' })
+    Object.defineProperty(navigator, 'connection', { value: c })
+  })
+  await s.ctx.route(/huggingface/, () => {})
+  await s.p.reload()
+  await s.p.getByRole('button', { name: /^Unduh/ }).first().click()
+  await s.p.getByText('sedang memakai data seluler').waitFor()
+  await s.p.screenshot({ path: 'e2e/shots/seluler.png' })
+  assert.equal(await s.p.getByRole('button', { name: 'Jeda dulu' }).count(), 0)
+  await s.p.getByRole('button', { name: 'Tunggu Wi-Fi saja' }).click()
+  await s.p.evaluate(() => (navigator.connection.type = 'wifi'))
+  await s.p.getByRole('button', { name: /^Unduh/ }).first().click()
+  await s.p.getByRole('button', { name: 'Jeda dulu' }).waitFor()
+  await s.p.evaluate(() => {
+    navigator.connection.type = 'cellular'
+    navigator.connection.dispatchEvent(new Event('change'))
+  })
+  await s.p.getByText('pindah ke data seluler').waitFor()
+  await s.p.evaluate(() => {
+    navigator.connection.type = 'wifi'
+    navigator.connection.dispatchEvent(new Event('change'))
+  })
+  await s.p.getByRole('button', { name: 'Jeda dulu' }).click()
+  await s.p.evaluate(() => navigator.connection.dispatchEvent(new Event('change')))
+  await s.p.waitForTimeout(300)
+  assert.equal(await s.p.getByRole('button', { name: 'Jeda dulu' }).count(), 0, 'yang dijeda sendiri tidak boleh jalan lagi')
+  await s.ctx.close()
+})
+
 const { ctx, p } = await open()
 
 await uji('menerjemahkan dengan AI, menampilkan arti balik dan cara baca', async () => {

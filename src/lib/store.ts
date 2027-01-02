@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Ingatan } from './latihan'
-import type { ReadingMode, Translation } from './types'
+import { LANGS, type ReadingMode, type Translation } from './types'
 
 export type Pantangan = 'babi' | 'sapi' | 'seafood' | 'kacang' | 'susu' | 'telur' | 'alkohol' | 'semua daging'
 
@@ -82,10 +82,28 @@ export const DEFAULTS: State = {
 const KEY = 'translatetaiwan'
 const MAX_RIWAYAT = 200
 
+/** Isi yang rusak diganti bawaannya, supaya satu data yang salah tidak membuat aplikasi gagal dibuka terus. */
+export function sehat(raw: unknown): State {
+  const hasil: Record<string, unknown> = { ...DEFAULTS }
+  if (raw && typeof raw === 'object')
+    for (const [k, v] of Object.entries(raw)) {
+      const d = (DEFAULTS as unknown as Record<string, unknown>)[k]
+      if (!(k in DEFAULTS) || v === undefined) continue
+      if (d === null ? v === null || (typeof v === 'object' && !Array.isArray(v)) : typeof v === typeof d && v !== null && Array.isArray(v) === Array.isArray(d)) hasil[k] = v
+    }
+  const s = hasil as unknown as State
+  const utuh = (x: Saved) => !!x && typeof x.source === 'string' && typeof x.text === 'string' && x.from in LANGS && x.to in LANGS
+  s.riwayat = s.riwayat.filter(utuh)
+  s.simpanan = s.simpanan.filter(utuh)
+  s.istilah = s.istilah.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string')
+  s.kartu = s.kartu.filter((x) => !!x && typeof x.zh === 'string' && typeof x.nama === 'string')
+  if (s.laporan && !Array.isArray(s.laporan.butir)) s.laporan = null
+  return s
+}
+
 function load(): State {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    return { ...DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) }
+    return sehat(JSON.parse(localStorage.getItem(KEY) ?? '{}'))
   } catch {
     return { ...DEFAULTS }
   }
@@ -93,6 +111,13 @@ function load(): State {
 
 let state = typeof localStorage === 'undefined' ? { ...DEFAULTS } : load()
 const listeners = new Set<() => void>()
+// Aplikasi yang terpasang dan tab Chrome memakai simpanan yang sama. Tanpa ini yang satu menimpa data yang lain.
+if (typeof addEventListener === 'function')
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return
+    state = load()
+    listeners.forEach((l) => l())
+  })
 
 export function getState() {
   return state
@@ -103,7 +128,12 @@ export function setState(patch: Partial<State> | ((s: State) => Partial<State>))
   try {
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
-    // Penyimpanan penuh atau diblokir: aplikasi tetap jalan, hanya tidak diingat.
+    // Penyimpanan penuh: riwayat lama dikorbankan supaya simpanan dan pengaturan tetap tercatat.
+    try {
+      localStorage.setItem(KEY, JSON.stringify((state = { ...state, riwayat: state.riwayat.slice(0, 20) })))
+    } catch {
+      // Penyimpanan diblokir: aplikasi tetap jalan, hanya tidak diingat.
+    }
   }
   listeners.forEach((l) => l())
 }

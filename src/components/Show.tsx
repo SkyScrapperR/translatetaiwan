@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RotateCw, Volume2, X } from 'lucide-react'
+import { useLayarNyala } from '../lib/layar'
 import { speak } from '../lib/speech'
 import type { Lang } from '../lib/types'
 import { Sign } from './Sign'
@@ -19,13 +20,9 @@ export function Show({ data, onClose }: { data: ShowData; onClose(): void }) {
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
-    let lock: WakeLockSentinel | undefined
-    navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {})
-    return () => {
-      d.close()
-      void lock?.release()
-    }
+    return () => d.close()
   }, [])
+  useLayarNyala()
   return (
     <dialog ref={ref} className="tunjuk" aria-label="Kartu untuk ditunjukkan" onCancel={(e) => { e.preventDefault(); onClose() }}>
       <div className={'tunjuk-isi' + (balik ? ' balik' : '')}>

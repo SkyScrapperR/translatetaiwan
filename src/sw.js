@@ -43,6 +43,12 @@ self.addEventListener('message', (e) => {
   e.waitUntil(
     self.clients.matchAll({ type: 'window' }).then(async (c) => {
       if (c.length > 1) return
+      // Mesin paket offline mungkin baru diunduh ke simpanan lama. Dipindahkan dulu; kalau gagal, yang lama jangan dibuang.
+      try {
+        await bawaMesin(await caches.open(CACHE))
+      } catch {
+        return
+      }
       for (const k of await caches.keys()) if (k.startsWith('tt-') && k !== CACHE) await caches.delete(k)
     }),
   )

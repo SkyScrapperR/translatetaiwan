@@ -164,21 +164,54 @@ async function ambil(p: Potong, signal: AbortSignal, maju: (n: number) => void) 
 
 /** Mesin tiap paket ikut disimpan di cache aplikasi, supaya terbuka lagi tanpa internet. */
 async function simpanMesin(p: NamaPaket) {
-  const cache = (await caches.keys()).find((k) => k.startsWith('tt-'))
-  if (!cache) return
-  for (const url of { terjemah: [wllamaUrl], foto: [ortUrl], suara: [tinyUrl, tinyRelaxedUrl] }[p]) {
-    if (!(await caches.match(url))) await (await caches.open(cache)).add(url)
+  // Selagi aplikasi diperbarui ada dua simpanan. Diisi keduanya, karena yang lama sebentar lagi dibuang.
+  for (const k of (await caches.keys()).filter((k) => k.startsWith('tt-'))) {
+    const c = await caches.open(k)
+    for (const url of { terjemah: [wllamaUrl], foto: [ortUrl, ortMjsUrl], suara: [tinyUrl, tinyRelaxedUrl] }[p]) {
+      if (await c.match(url)) continue
+      const ada = await caches.match(url)
+      await (ada ? c.put(url, ada) : c.add(url))
+    }
   }
 }
 
-let henti: AbortController | null = null
-export const jedaUnduh = () => henti?.abort()
+/** Mesin yang hilang dari simpanan diambil lagi selagi ada internet, supaya mode pesawat tidak tiba-tiba gagal. */
+async function lengkapiMesin() {
+  if (!navigator.onLine || typeof caches === 'undefined' || !navigator.serviceWorker?.controller) return
+  for (const p of URUTAN) if (status[p].siap) await simpanMesin(p).catch(() => {})
+}
 
-export async function unduhPaket(mau: NamaPaket[] = URUTAN): Promise<void> {
+type Jaringan = EventTarget & { type?: string }
+const jaringan = () => (globalThis.navigator as Navigator & { connection?: Jaringan })?.connection
+/** Hanya Android yang memberi tahu jenis sambungannya. */
+export const pakaiSeluler = () => jaringan()?.type === 'cellular'
+
+let henti: AbortController | null = null
+/** Unduhan yang putus sendiri, bukan dijeda pengguna. Dilanjutkan begitu Wi-Fi kembali. */
+let tertunda: NamaPaket[] | null = null
+let bolehSeluler = false
+export const jedaUnduh = () => {
+  tertunda = null
+  henti?.abort()
+}
+const PINDAH_SELULER = 'Wi-Fi terputus dan HP pindah ke data seluler, jadi unduhannya dijeda supaya kuotamu tidak habis. Nanti dilanjutkan sendiri kalau Wi-Fi kembali.'
+function sambunganBerubah() {
+  if (status.fase === 'unduh' && pakaiSeluler() && !bolehSeluler) henti?.abort(new Gagal(PINDAH_SELULER))
+  else if (tertunda && status.fase === 'gagal' && navigator.onLine && !document.hidden && (!pakaiSeluler() || bolehSeluler)) void unduhPaket(tertunda, bolehSeluler)
+}
+if (typeof document !== 'undefined') {
+  jaringan()?.addEventListener?.('change', sambunganBerubah)
+  addEventListener('online', sambunganBerubah)
+  document.addEventListener('visibilitychange', sambunganBerubah)
+}
+
+export async function unduhPaket(mau: NamaPaket[] = URUTAN, seluler = false): Promise<void> {
   if (status.fase === 'unduh' || status.fase === 'cek') return
   const pilih = URUTAN.filter((p) => mau.includes(p) && status[p].bisa && !status[p].siap)
   if (!pilih.length) return
   const c = (henti = new AbortController())
+  tertunda = pilih
+  bolehSeluler = seluler
   ubah({ ...status, fase: 'unduh', pesan: undefined })
   let layar: WakeLockSentinel | undefined
   try {
@@ -223,14 +256,19 @@ export async function unduhPaket(mau: NamaPaket[] = URUTAN): Promise<void> {
         }
       }),
     )
+    c.signal.throwIfAborted()
+    tertunda = null
     status = { ...status, fase: 'diam' }
     await cekPaket()
   } catch (e) {
-    const dijeda = c.signal.aborted
+    const alasan = c.signal.reason instanceof Gagal ? c.signal.reason : e
+    const dijeda = c.signal.aborted && !(c.signal.reason instanceof Gagal)
+    // Ruang penuh tidak akan sembuh sendiri.
+    if (alasan instanceof Gagal && alasan.message !== PINDAH_SELULER) tertunda = null
     c.abort()
     status = { ...status, fase: 'diam' }
     await cekPaket()
-    if (!dijeda) ubah({ ...status, fase: 'gagal', pesan: e instanceof Gagal ? e.message : 'Unduhan terputus. Yang sudah masuk tetap tersimpan, tinggal lanjutkan.' })
+    if (!dijeda) ubah({ ...status, fase: 'gagal', pesan: alasan instanceof Gagal ? alasan.message : 'Unduhan terputus. Yang sudah masuk tetap tersimpan, dan dilanjutkan sendiri begitu sambungannya kembali.' })
   } finally {
     void layar?.release().catch(() => {})
   }
@@ -263,7 +301,7 @@ export async function siapTanpaInternet(): Promise<boolean> {
 }
 
 export async function hapusPaket(p: NamaPaket): Promise<void> {
-  henti?.abort()
+  jedaUnduh()
   await (await navigator.storage.getDirectory()).removeEntry(PAKET[p].folder, { recursive: true }).catch(() => {})
   await cekPaket()
 }
@@ -272,3 +310,4 @@ export const tulisUkuran = (n: number) => (n >= 1e9 ? (n / 1e9).toLocaleString('
 
 /** Selesai setelah isi penyimpanan diperiksa. Kiriman dari aplikasi lain datang sebelum itu, jadi perlu menunggu. */
 export const paketDiperiksa: Promise<void> = typeof navigator !== 'undefined' && typeof document !== 'undefined' ? cekPaket() : Promise.resolve()
+void paketDiperiksa.then(lengkapiMesin)

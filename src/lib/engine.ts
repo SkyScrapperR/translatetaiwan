@@ -110,8 +110,10 @@ export async function translate(r: Request): Promise<Translation> {
     ...out, engine, source: text, from: r.from, to: r.to,
   })
 
+  // Emoji, angka, dan nomor telepon tidak perlu diterjemahkan.
+  if (!/\p{L}/u.test(text)) return done('frasa', { text })
   const hit = cariFrasa(text, r.from, r.to)
-  if (hit) return done('frasa', { text: hit.teks, back: hit.asli, tip: hit.frasa.note })
+  if (hit) return done('frasa', { text: hit.teks, back: hit.asli, tip: hit.frasa?.note })
 
   await paketDiperiksa
   const s = getState()

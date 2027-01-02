@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Camera, Check, Languages, Mic } from 'lucide-react'
-import { maafkan, pernahTertutup } from '../lib/lokal'
-import { diIPhone, hapusPaket, jedaUnduh, tulisUkuran, unduhPaket, URUTAN, usePaket, type NamaPaket, type StatusPaket } from '../lib/paket'
+import { lepaskan, maafkan, pernahTertutup } from '../lib/lokal'
+import { diIPhone, hapusPaket, jedaUnduh, pakaiSeluler, tulisUkuran, unduhPaket, URUTAN, usePaket, type NamaPaket, type StatusPaket } from '../lib/paket'
 
 const ISI: Record<NamaPaket, { nama: string; ket: string; Icon: typeof Mic }> = {
   suara: { nama: 'Mikrofon', ket: 'Bicara Indonesia, Mandarin, dan English', Icon: Mic },
@@ -15,6 +15,9 @@ export function Paket({ utama = false }: { utama?: boolean }) {
   const p = usePaket()
   const [tutup, setTutup] = useState(pernahTertutup)
   const [hapus, setHapus] = useState<NamaPaket | null>(null)
+  const [seluler, setSeluler] = useState<NamaPaket[] | null>(null)
+  /** Di data seluler ditanyakan dulu, karena paketnya bisa menghabiskan kuota. */
+  const unduhkan = (mau: NamaPaket[]) => (pakaiSeluler() ? setSeluler(mau) : void unduhPaket(mau))
   if (p.fase === 'cek') return null
   const bisa = URUTAN.filter((n) => p[n].bisa)
   const belum = bisa.filter((n) => !p[n].siap)
@@ -55,7 +58,7 @@ export function Paket({ utama = false }: { utama?: boolean }) {
           </ul>
           {hapus && (
             <div className="tombol">
-              <button type="button" className="bahaya" onClick={() => { void hapusPaket(hapus); setHapus(null) }}>Ya, hapus {tulisUkuran(p[hapus].total)}</button>
+              <button type="button" className="bahaya" onClick={() => { if (hapus === 'terjemah') void lepaskan(); void hapusPaket(hapus); setHapus(null) }}>Ya, hapus {tulisUkuran(p[hapus].total)}</button>
               <button type="button" className="kedua" onClick={() => setHapus(null)}>Jangan</button>
             </div>
           )}
@@ -66,11 +69,17 @@ export function Paket({ utama = false }: { utama?: boolean }) {
               <p className="halus">Sisa {tulisUkuran(sisa(p, bisa))}. Biarkan aplikasi ini terbuka di layar.</p>
               <button type="button" className="kedua" onClick={jedaUnduh}>Jeda dulu</button>
             </>
+          ) : seluler ? (
+            <div className="tumpuk">
+              <p className="pesan awas">HP-mu sedang memakai data seluler. Unduhan ini butuh {tulisUkuran(sisa(p, seluler))} kuota.</p>
+              <button type="button" className="utama" onClick={() => setSeluler(null)}>Tunggu Wi-Fi saja</button>
+              <button type="button" className="teks" onClick={() => { void unduhPaket(seluler, true); setSeluler(null) }}>Tetap unduh sekarang</button>
+            </div>
           ) : belum.length > 0 ? (
             <div className="tumpuk">
-              <button type="button" className="utama" onClick={() => void unduhPaket(tawar)}>{mulai ? 'Lanjutkan' : tawar.length < belum.length ? 'Unduh mikrofon dan foto' : 'Unduh semua'}, {tulisUkuran(sisa(p, tawar))}</button>
+              <button type="button" className="utama" onClick={() => unduhkan(tawar)}>{mulai ? 'Lanjutkan' : tawar.length < belum.length ? 'Unduh mikrofon dan foto' : 'Unduh semua'}, {tulisUkuran(sisa(p, tawar))}</button>
               {!iphone && kecil.length > 0 && kecil.length < belum.length && (
-                <button type="button" className="teks" onClick={() => void unduhPaket(kecil)}>Mikrofon dan foto dulu, {tulisUkuran(sisa(p, kecil))}</button>
+                <button type="button" className="teks" onClick={() => unduhkan(kecil)}>Mikrofon dan foto dulu, {tulisUkuran(sisa(p, kecil))}</button>
               )}
             </div>
           ) : (
@@ -91,16 +100,18 @@ export function Paket({ utama = false }: { utama?: boolean }) {
 /** Tawaran satu paket saja, di tempat kemampuan itu dibutuhkan. */
 export function PaketMini({ nama, children }: { nama: NamaPaket; children: string }) {
   const p = usePaket()
+  const [tanya, setTanya] = useState(false)
   const b = p[nama]
   if (p.fase === 'cek' || b.siap || !b.bisa) return null
   return (
     <section className="paket">
       <p>{children}</p>
+      {tanya && p.fase !== 'unduh' && <p className="pesan awas">HP-mu sedang memakai data seluler. Ketuk sekali lagi kalau tetap mau memakai kuota {tulisUkuran(b.total - b.bytes)}.</p>}
       {p.fase === 'gagal' && <p className="pesan salah" role="alert">{p.pesan}</p>}
       {p.fase === 'unduh' ? (
         <progress value={b.bytes} max={b.total} aria-label={`Kemajuan unduhan ${ISI[nama].nama}`} />
       ) : (
-        <button type="button" className="utama" onClick={() => void unduhPaket([nama])}>{b.bytes > 0 ? 'Lanjutkan' : 'Unduh'}, {tulisUkuran(b.total - b.bytes)}</button>
+        <button type="button" className="utama" onClick={() => (pakaiSeluler() && !tanya ? setTanya(true) : void unduhPaket([nama], tanya))}>{b.bytes > 0 ? 'Lanjutkan' : 'Unduh'}, {tulisUkuran(b.total - b.bytes)}</button>
       )}
     </section>
   )

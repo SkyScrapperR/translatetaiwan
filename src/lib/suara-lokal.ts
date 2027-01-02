@@ -27,6 +27,11 @@ async function siapkan(kode: KodeSuara): Promise<Worker> {
     const vad = await isiBerkas('suara', 'vad')
     const w = new Worker(new URL('./suara.worker.ts', import.meta.url), { type: 'module' })
     w.onmessage = (e: MessageEvent<DariSuara>) => dengar?.(e.data)
+    // Pekerja yang mati karena memori habis tidak sempat mengirim pesan apa pun.
+    w.onerror = () => {
+      dengar?.({ t: 'galat', pesan: 'pekerja mati' })
+      tutup()
+    }
     kirim(w, { t: 'mesin', wasm: mutlak(tinyRelaxedUrl), cadangan: mutlak(tinyUrl), vad })
     return w
   })()
@@ -113,8 +118,12 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
     }
   })()
   const hening = pendengarHening()
+  let terekam = 0
 
+  let penjaga: ReturnType<typeof setTimeout> | undefined
+  const tersembunyi = () => document.hidden && stop()
   const lepas = () => {
+    document.removeEventListener('visibilitychange', tersembunyi)
     alir?.getTracks().forEach((t) => t.stop())
     if (ctx.state !== 'closed') void ctx.close()
     clearTimeout(istirahat)
@@ -123,6 +132,7 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
   const akhiri = (f: () => void) => {
     if (usai) return
     usai = true
+    clearTimeout(penjaga)
     dengar = null
     lepas()
     f()
@@ -135,15 +145,25 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
     berhenti = true
     lepas()
     if (w) kirim(w, { t: 'selesai' })
+    // Mengenali kata biasanya lebih cepat dari rekamannya. Jauh lebih lama dari itu berarti pengenalnya macet.
+    penjaga = setTimeout(() => {
+      tutup()
+      akhiri(() => on.error('Pengenal suara di HP tidak menjawab. Coba sekali lagi.'))
+    }, 30_000 + terekam * 2000)
   }
 
   void (async () => {
     try {
-      const [s] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
-        ctx.audioWorklet.addModule(workletUrl),
-      ])
+      const izin = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      const [s] = await Promise.all([izin, ctx.audioWorklet.addModule(workletUrl)]).catch((e) => {
+        // Mikrofon yang terlanjur menyala harus dimatikan walau bagian lain gagal.
+        void izin.then((x) => x.getTracks().forEach((t) => t.stop())).catch(() => {})
+        throw e
+      })
       alir = s
+      // Telepon masuk atau aplikasi lain merebut mikrofon: yang sudah terekam tetap diproses.
+      s.getAudioTracks()[0]?.addEventListener('ended', () => stop())
+      document.addEventListener('visibilitychange', tersembunyi)
       if (usai || berhenti) {
         lepas()
         return akhiri(() => on.done(''))
@@ -153,6 +173,7 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
       simpul.port.onmessage = (e: MessageEvent<Float32Array>) => {
         if (usai || berhenti) return
         const x = ke16k(e.data, ctx.sampleRate)
+        terekam += x.length / 16000
         const k = hening(rms(x), x.length / 16000)
         if (w) kirim(w, { t: 'pcm', x }, [x.buffer])
         else tunggu.push(x)
@@ -175,7 +196,7 @@ export function dengarLokal(kode: KodeSuara, on: Dengar): Listening {
           if (m.teks && m.teks !== teks) berubah = performance.now()
           teks = m.teks
           on.interim(m.teks)
-        } else if (m.t === 'hasil') akhiri(() => (m.teks || sendiri ? on.done(m.teks) : on.error('Suaranya belum jelas. Ulangi lebih dekat ke mikrofon.')))
+        } else if (m.t === 'hasil') akhiri(() => (m.teks || sendiri ? on.done(m.teks, true) : on.error('Suaranya belum jelas. Ulangi lebih dekat ke mikrofon.')))
         else if (m.t === 'galat') {
           tutup()
           akhiri(() => on.error('Pengenal suara di HP gagal jalan. Tutup aplikasi lain, lalu coba lagi.'))

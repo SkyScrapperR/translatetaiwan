@@ -5,7 +5,8 @@ import { parseChineseNumber } from './numbers'
  * sebelum diterjemahkan di HP. Model kecil tidak mengenal bentuk itu: "bentar" dibacanya sebagai nama orang.
  */
 const BAKU: Record<string, string> = Object.fromEntries(
-  `tidak=ga,gak,gk,ngga,nggak,enggak,engga,ndak,tdk,tak,kagak
+  `memecahkan=mecahin,mecahkan,pecahin
+tidak=ga,gak,gk,ngga,nggak,enggak,engga,ndak,tdk,tak,kagak
 tidak apa-apa=gapapa,gpp,gakpapa,nggakpapa
 tidak usah=gausah,gakusah
 tidak ada=gaada,gada,gakada
@@ -26,7 +27,8 @@ karena=krn,karna
 jangan=jgn,jng,jangn
 di mana=dmn,dmna,dimana
 ke mana=kmn,kmna,kemana
-kamu=km,kmu,lu,elo,elu
+kamu=km,kmu,lu,elo,elu,u
+kabar=kbr,kbar
 saya=sy,gue,gw,gwa
 aku=ak,aq,akuu
 kami=kmi
@@ -172,7 +174,9 @@ export function jamMandarin(id: string): [string, string][] {
     if (m[1]) [j, menit] = [j - 1 || 12, 30]
     if (m[4]) menit = nilai(m[5]!)
     if (m[4]?.toLowerCase() === 'kurang') [j, menit] = [j - 1 || 12, 60 - menit]
-    if (!(m[1] || m[3] || m[4] || m[6]) || j > 24 || menit > 59) return []
+    // "jam tujuh" di dalam kalimat sudah dimengerti model, tetapi berdiri sendiri menjadi "點 7".
+    const sendiri = id.trim().length <= m[0].length + 4
+    if (!(m[1] || m[3] || m[4] || m[6] || sendiri) || j > 24 || menit > 59) return []
     return [[m[0], `${waktu(j, m[6]?.toLowerCase())}${j}點${menit === 30 ? '半' : menit ? `${String(menit).padStart(2, '0')}分` : ''}`] as [string, string]]
   })
 }
@@ -184,6 +188,11 @@ export const nomorMandarin = (id: string): [string, string][] =>
 /** "uang dua puluh ribu" pernah menjadi 20000錢. Mata uangnya selalu dolar Taiwan kecuali disebut lain. */
 export const uangMandarin = (id: string): [string, string][] =>
   [...id.matchAll(/(?<!\p{L})uang(?: sebesar| sejumlah| sebanyak)? (\d[\d.,]*\d|\d)(?! *(?:rupiah|dolar|yuan|baht|lembar|koin|orang|kali))(?![\p{L}\d])/giu)].map((m) => [m[0], `${m[1]}元`])
+
+// "ibuku sakit" sering kehilangan 我的. Hanya kata benda yang didaftar, supaya "buku", "tamu", dan "bertemu" tidak terpotong.
+const PUNYA = new RegExp('(?<![\\p{L}-])(ayah|ibu|bapak|mama|papa|anak|istri|suami|kakak|adik|paman|bibi|nenek|kakek|pacar|tunangan|sahabat|kawan|teman|tetangga|atasan|bos|guru|cucu|sepupu|saudara|keluarga|tangan|kepala|mata|kaki|perut|punggung|leher|bahu|pundak|gigi|kulit|telinga|hidung|lidah|lutut|jari|pinggang|dada|badan|tubuh|rambut|wajah|muka|tenggorokan|kamar|rumah|tempat|gaji|uang|upah|dompet|tas|koper|hp|ponsel|telepon|paspor|kontrak|sepeda|motor|mobil|baju|celana|pakaian|sepatu|sandal|jaket|topi|payung|kunci|barang|buku|surat|kotak|kartu|dokumen|makanan|minuman|pesanan|nasi|nomor|nama|umur|alamat|pekerjaan|kerjaan|kerja|tugas|shift|jadwal|bagian|giliran|salah|kesalahan|pertanyaan|jawaban|bahasa|kampung|desa|negara|agama|doa|perasaan|pikiran|rencana|pendapat|bantuan|obat|luka|penyakit|akun|email|charger|laptop|visa|tiket|rekening|saldo|utang|hutang|kata|maksud|tahun|waktu|selimut|handuk|kasur|bantal|kacamata|jam|anting|cincin|seragam|magang|liburan|libur|arc)-?(ku|mu)(?!\\p{L})', 'giu')
+const DEPAN_KU = /(?<!\p{L})(pada|kepada|untuk|dengan|dari|bagi|oleh|milik|punya)-?(ku|mu)(?!\p{L})/giu
+const milik = (_: string, w: string, a: string) => `${w} ${a.toLowerCase() === 'ku' ? 'saya' : 'kamu'}`
 
 const MARGA = new Map(
   `Chen陳 Lin林 Huang黃 Chang張 Zhang張 Li李 Lee李 Wang王 Wu吳 Liu劉 Tsai蔡 Cai蔡 Yang楊 Hsu許 Xu許 Cheng鄭 Zheng鄭 Hsieh謝 Xie謝 Kuo郭 Guo郭 Hung洪 Hong洪 Chiu邱 Qiu邱 Tseng曾 Zeng曾 Liao廖 Lai賴 Chou周 Zhou周 Yeh葉 Ye葉 Su蘇 Chuang莊 Zhuang莊 Ho何 Hsiao蕭 Xiao蕭 Lo羅 Luo羅 Kao高 Gao高 Pan潘 Chien簡 Jian簡 Chu朱 Zhu朱 Chung鍾 Zhong鍾 Peng彭 Shen沈`
@@ -235,7 +244,10 @@ export function angkaDigit(id: string): string {
   })
 }
 
-export function bakukan(id: string): string {
+export function bakukan(asal: string): string {
+  // Tulisan kapital semua dibaca model sebagai singkatan.
+  const huruf = asal.match(/\p{L}/gu) ?? []
+  const id = huruf.length >= 8 && huruf.every((h) => h === h.toUpperCase()) ? asal.toLowerCase().replace(/(?<=^|[.!?\n]\s*)\p{L}/gu, (h) => h.toUpperCase()) : asal
   return angkaDigit(id)
     // Di Indonesia 28.500 berarti dua puluh delapan ribu, di Taiwan titik berarti pecahan.
     .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?![\d.])/g, (n) => n.replaceAll('.', ''))
@@ -255,8 +267,10 @@ export function bakukan(id: string): string {
       if (k.endsWith('nya') && Object.hasOwn(BAKU, k.slice(0, -3))) return besar(w, BAKU[k.slice(0, -3)]!.replace(/^\S+/, '$&nya'))
       return w.replace(KERJA, '$1$2kan')
     })
+    .replace(PUNYA, milik)
+    .replace(DEPAN_KU, milik)
     // "kasih aku" berarti "beri aku", tetapi model membacanya sebagai kasih sayang.
-    .replace(/(?<!terima |\p{L})kasih(?= (?:aku|saya|kami|dia|ke|tahu|tamu|ini|itu|satu|\d))/giu, (k) => besar(k, 'beri'))
+    .replace(/(?<!terima |\p{L})kasih(?= (?:aku|saya|kami|dia|ke|tahu|tamu|ini|itu|satu|\d|makan (?:sapi|kambing|domba|ayam|bebek|ikan|kelinci|alpaka|hewan|binatang|anjing|kucing)))/giu, (k) => besar(k, 'beri'))
     // "Ibuku guru" tanpa "adalah" dibaca sebagai dua orang.
     .replace(/(?<!\p{L})((?:ibu|ayah|bapak|kakak|adik|istri|suami|pacar|teman)(?:ku|nya| saya| aku)|saya|aku|dia) (?=(?:seorang )?(?:guru|dokter|perawat|petani|mahasiswa|mahasiswi|pelajar|sopir|koki|pedagang|polisi|karyawan|pegawai|tukang|nelayan|orang) ?)/giu, '$1 adalah ')
     // "kalau Mandarin masih belajar" di tengah kalimat membandingkan, bukan mengandaikan.
@@ -265,6 +279,21 @@ export function bakukan(id: string): string {
     .replace(/(?<!\p{L})(?:bilang|beri tahu|kasih tahu|ngomong) (?:ke|kepada|pada|sama) (?=\p{L})/giu, (w) => besar(w, 'beri tahu '))
     // "paket atas nama Lin" pernah menjadi 以林為名的包裹.
     .replace(/(?<=\S) atas nama ((?:(?:[Pp]ak|[Bb]u|[Bb]apak|[Ii]bu|[Mm]as|[Mm]bak) )?\p{Lu}\p{L}*)(?!\p{L})(?=([^\s]?))/gu, (_, nama: string, lanjut: string, di: number, k: string) => /paket|kiriman|barang/i.test(k.slice(0, di)) ? `, penerimanya ${nama}${lanjut ? '' : k.slice(di).trimEnd().length > ` atas nama ${nama}`.length ? ',' : ''}` : ` dengan nama ${nama}`)
+    // "Halo, ini dengan hotel?" di telepon bertanya apakah ini hotelnya. "Ini dengan nasi?" tidak.
+    .replace(/(?<=^(?:[Hh]alo|[Pp]ermisi|[Mm]aaf|[Ss]elamat \p{L}+)?[,. ]*)(?:[Aa]pa(?:kah)? )?[Ii]ni dengan (?=(?:hotel|penginapan|homestay|kantor|rumah sakit|klinik|restoran|resepsionis|toko|bapak|ibu|pak|bu|mas|mbak)(?!\p{L})|\p{Lu})([^?.!,]*)\?/u, 'Apakah ini $1?')
+    // "Aku mabuk" di mobil berarti mabuk perjalanan, bukan mabuk minuman.
+    .replace(/(?<!\p{L})mabuk(?! (?:laut|darat|perjalanan|ketinggian|berat|minum|alkohol|cinta|kendaraan)|\p{L})/giu, (w, _d: number, k: string) => (/nyetir|menyetir|mobil|(?<!\p{L})bus|sopir|perjalanan|belok|tikungan|ngebut/iu.test(k) && !/minum|bir|arak|alkohol/i.test(k) ? w + ' darat' : w))
+    // "Aku mecahin gelas. Aku ganti" berarti mengganti rugi, bukan menukar.
+    .replace(/(?<=(?:ecah|rusak|hilang|jatuh|sobek|patah)[^?]*(?<!\p{L})(?:aku|saya)(?: (?:akan|mau|bisa))? )(?:ganti|menggantinya|gantiin|gantikan)(?=\s*(?:ya|kok|nanti)?\s*(?:[.!,]|$))/giu, 'ganti rugi')
+    // "Sekarang dipotong gimana?" menanyakan caranya.
+    .replace(/(?<!\p{L})(di\p{L}{3,}) bagaimana(?=\s*(?:ya|bu|pak)?\s*\?)/giu, 'bagaimana cara $1')
+    // "Ada orang asing masuk kamarku" bukan soal turis.
+    .replace(/orang asing(?= (?:masuk|yang masuk|mengikuti|ngikutin|mengetuk|ketuk|ngetuk|mendekat|mengintip|ngintip))/giu, 'orang tidak dikenal')
+    // "Habis itu" pernah menjadi 沒有了之後 (habis = tidak ada lagi), dan "cuma" menjadi "Friday".
+    .replace(/(?<!\p{L})(?:habis|abis|udah|sudah) itu(?= \p{L}|,)/giu, (w) => besar(w, 'setelah itu'))
+    .replace(/(?<!\p{L})cuma(?!\p{L})/giu, (w) => besar(w, 'hanya'))
+    // "Kamarku bau rokok, boleh pindah?" pernah menjadi 搬走 (pindah rumah).
+    .replace(/(?<!\p{L})(boleh|bisa|mau|minta|ingin|pengen) pindah(?=\s*(?:saja|ya)?\s*(?:[,.?!]|$))/giu, (w, _m: string, di: number, k: string) => (/kamar/i.test(k.slice(0, di)) ? `${w} kamar` : w))
     .replace(/ {2,}/g, ' ')
     // "Besok aku masuk jam 6" berarti mulai kerja, kecuali yang dibicarakan tamu.
     .replace(/(?<!\p{L})masuk(?= (?:jam|pukul|besok|lusa|hari|kalau)(?!\p{L}))/giu, (w, di: number, k: string) => (/(?:tamu|kamar|check|gaji|uang|rombongan)[^,.;!?]*$/i.test(k.slice(0, di)) ? w : 'masuk kerja'))
@@ -290,7 +319,9 @@ const HAN = '[一二兩三四五六七八九十百千萬零]'
  * "，把…" tanpa pelaku adalah perintah, bukan lanjutan dari orang yang disebut sebelumnya.
  */
 export const perjelasMandarin = (zh: string) =>
-  angkaJelas(zh)
+  angkaJelas(zh.replace(/ㄏ{2,}/g, '哈哈')
+    // "這班車不到台北" berarti tidak lewat sana, tetapi pernah menjadi "belum sampai".
+    .replace(/((?:這|那)[班輛台]車|公車|火車|客運)不到(?=\p{Script=Han})(?![一二兩三四五六七八九十])/gu, '$1不會開到').replace(/(?<![\d])([1-9])大([1-9])小(?![\p{L}])/gu, '大人$1位、小孩$2位'))
 // "一個八十" tanpa satuan uang dibaca model sebagai "delapan puluh satu".
     .replace(new RegExp(`(${HAN}{1,3}|\\d+)(個月|小時|[個份碗杯斤盒包條顆支瓶串袋張件組箱籠盤鍋桶罐人位晚天次])\\s*(${HAN}{2,}|\\d{2,})(?=[，。！？、,\\s]|$)`, 'gu'), (_, n: string, u: string, h: string) => `${n}${u}${angka(h)}元`)
     .replace(new RegExp(`(${HAN}+|\\d+)\\s*(?:元|塊錢|塊(?!\\p{Script=Han}))`, 'gu'), (_, n: string) => `${angka(n)}元`)
@@ -300,6 +331,13 @@ export const perjelasMandarin = (zh: string) =>
     .replace(/(?<=^|[，。？！\s])(?!請|把|拿|交|傳|借|送|寄|還|幫|留|打|賣|介紹|發|都|再|先|也)(\p{Script=Han}{2,6})給我(?=[，。！]|$)/gu, '請把你的$1給我')
     .replace(/，把(?=[^，。！？了]*(?:[，。！？]|$))/g, '。請把')
 
+const HEWAN: [string, string][] = [['sapi', '牛'], ['kambing', '山羊'], ['domba', '綿羊'], ['ayam', '雞'], ['babi', '豬'], ['bebek', '鴨子']]
+/** Sapi dan kambing di kandang bukan daging. "Ada kambing lepas" pernah menjadi 有羊肉. */
+export const hewanMandarin = (id: string): [string, string][] =>
+  /(?<!\p{L})(?:lepas|kabur|kandang|ekor|liar|lahir|melahirkan|beranak|peternakan|gembala|menggembala|rumput|beri makan|memberi makan|elus|mengelus|dipelihara|pelihara)(?!\p{L})/iu.test(id) && !/masak|goreng|bakar|daging|porsi|sate|bumbu|menu|(?<!beri )makan (?:sapi|kambing|domba|ayam|babi|bebek)/i.test(id)
+    ? HEWAN
+    : []
+
 /** 多二十分鐘 berarti "dua puluh menit lebih lama", bukan "lebih dari dua puluh menit". */
 export const lebihLama = (zh: string): [string, string][] =>
   [...zh.matchAll(new RegExp(`(?<![很好太不沒最])多(${HAN}{1,3}|\\d{1,3})(分鐘|個?小時|天)`, 'gu'))].map((m) => [m[0], `${angka(m[1]!)} ${m[2] === '分鐘' ? 'menit' : m[2] === '天' ? 'hari' : 'jam'} lebih lama`])
@@ -307,7 +345,7 @@ export const lebihLama = (zh: string): [string, string][] =>
 const SATUAN_TANYA: Record<string, string> = { 個人: 'berapa orang', 位: 'berapa orang', 個: 'berapa', 天: 'berapa hari', 次: 'berapa kali', 間: 'berapa kamar', 樓: 'lantai berapa', 歲: 'berapa umur', 分鐘: 'berapa menit', 個小時: 'berapa jam', 個月: 'berapa bulan' }
 /** 幾個人 di kalimat tanya berarti "berapa orang", tetapi pernah menjadi "beberapa orang". */
 export const berapaBanyak = (zh: string): [string, string][] =>
-  /[？?]\s*$/.test(zh) ? [...zh.matchAll(/(?<![好十])幾(個小時|個人|個月|分鐘|[個位天次間樓歲])/g)].map((m) => [m[0], SATUAN_TANYA[m[1]!]!]) : []
+  /[？?]/.test(zh) ? [...zh.matchAll(/(?<![好十過這那])幾(個小時|個人|個月|分鐘|[個位天次間樓歲])(?=[^。！]*[？?])/g)].map((m) => [m[0], SATUAN_TANYA[m[1]!]!]) : []
 
 const HARI: Record<string, string> = { 一: 'Senin', 二: 'Selasa', 三: 'Rabu', 四: 'Kamis', 五: 'Jumat', 六: 'Sabtu', 日: 'Minggu', 天: 'Minggu' }
 

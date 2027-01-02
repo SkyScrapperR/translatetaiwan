@@ -39,6 +39,22 @@ export function toChineseNumber(n: number): string {
   return (out || '零') + (dec ? '點' + [...dec].map((c) => D[+c]).join('') : '')
 }
 
+const SEBUT = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas']
+/** 12000 menjadi "dua belas ribu", supaya nol yang kurang atau lebih langsung terlihat. */
+export function terbilang(n: number): string {
+  n = Math.floor(n)
+  const sisa = (k: number) => (n % k ? ' ' + terbilang(n % k) : '')
+  if (n < 12) return SEBUT[n] ?? ''
+  if (n < 20) return SEBUT[n - 10] + ' belas'
+  if (n < 100) return SEBUT[Math.floor(n / 10)] + ' puluh' + sisa(10)
+  if (n < 200) return 'seratus' + sisa(100)
+  if (n < 1000) return SEBUT[Math.floor(n / 100)] + ' ratus' + sisa(100)
+  if (n < 2000) return 'seribu' + sisa(1000)
+  if (n < 1e6) return terbilang(n / 1000) + ' ribu' + sisa(1000)
+  if (n < 1e9) return terbilang(n / 1e6) + ' juta' + sisa(1e6)
+  return terbilang(n / 1e9) + ' miliar' + sisa(1e9)
+}
+
 const CN: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 }
 const UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 }
 

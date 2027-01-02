@@ -30,7 +30,9 @@ const CONTOH: Record<Lang, string> = {
   en: 'Type here or tap the microphone',
 }
 
-export function Translate({ draft, setDraft, onShow, onSettings }: {
+export function Translate({ aktif, draft, setDraft, onShow, onSettings }: {
+  /** Tetap terpasang selagi pengguna melihat tab lain, supaya terjemahan yang sedang berjalan tidak batal. */
+  aktif: boolean
   draft: Draft
   setDraft: Dispatch<SetStateAction<Draft>>
   onShow(d: ShowData): void
@@ -54,18 +56,23 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     abort.current?.abort()
     micRef.current?.cancel()
   }, [])
+  useEffect(() => {
+    if (aktif) return
+    micRef.current?.cancel()
+    setMic(null)
+  }, [aktif])
 
   useEffect(() => {
     const a = area.current
     if (!a) return
     a.style.height = 'auto'
     a.style.height = Math.min(a.scrollHeight, 280) + 'px'
-  }, [text])
+  }, [text, aktif])
 
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }))
   const suggestions = useMemo(() => (result || busy ? [] : similarPhrases(text, from)), [text, from, result, busy])
 
-  async function run(input = text, dir = { from, to }) {
+  async function run(input = text, dir = { from, to }, didengar = false) {
     const clean = input.trim()
     if (!clean) return area.current?.focus()
     abort.current?.abort()
@@ -76,7 +83,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     dir = arahTeks(clean, dir)
     set({ text: input, ...dir, result: null, jalan: false })
     try {
-      const t = await translate({ text: clean, ...dir, tone, signal: c.signal, onTahap: setTahap })
+      const t = { ...(await translate({ text: clean, ...dir, tone, signal: c.signal, onTahap: setTahap })), ...(didengar && { didengar }) }
       set({ result: t })
       addHistory(t)
       if (t.engine === 'paket') {
@@ -105,9 +112,9 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     const l = listen(dir.from, {
       interim: (t) => set({ text: t }),
       kabar: setKabar,
-      done: (t) => {
+      done: (t, diHp) => {
         setMic(null)
-        if (t) void run(t.slice(0, MAX_CHARS), dir)
+        if (t) void run(t.slice(0, MAX_CHARS), dir, diHp)
       },
       error: (msg) => {
         setMic(null)
@@ -169,6 +176,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
     </select>
   )
 
+  if (!aktif) return null
   return (
     <>
       <div className="kolom">
@@ -176,6 +184,8 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
           className="tulis"
           onSubmit={(e) => {
             e.preventDefault()
+            // Selagi mikrofon menyala, tombol ini berarti selesai bicara. Menerjemahkan langsung akan jalan dua kali.
+            if (mic) return mic.stop()
             void run()
           }}
         >
@@ -196,14 +206,14 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
               enterKeyHint="go"
               onFocus={hangatkan}
               onChange={(e) => {
-                if (busy) stopAll()
+                if (busy || mic) stopAll()
                 setError(null)
                 set({ text: e.target.value, result: null })
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault()
-                  void run()
+                  e.currentTarget.form?.requestSubmit()
                 }
               }}
             />
@@ -244,6 +254,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
                   <button
                     type="button"
                     onClick={() => {
+                      stopAll()
                       const t: Translation = { source: p[from], text: p[to], from, to, engine: 'frasa', tip: p.note }
                       set({ text: p[from], result: t })
                       setError(null)
@@ -269,7 +280,7 @@ export function Translate({ draft, setDraft, onShow, onSettings }: {
             {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
           </div>
         )}
-        {result && <Result t={result} onShow={onShow} onReply={reply} onTanya={() => void run(result.source.trim() + '?')} onSettings={onSettings} />}
+        {result && <Result t={result} onShow={onShow} onReply={reply} onTanya={() => void run(result.source.trim() + '?', undefined, result.didengar)} onSettings={onSettings} />}
         <Paket utama />
         {paket.terjemah.siap && paket.suara.siap && !laporan && !ajakanCekDitutup && !result && !busy && (
           <div className="pesan ajak">

@@ -14,6 +14,8 @@ export interface Translation {
   tip?: string
   /** AI dilewati karena belum ada kunci atau PIN yang diterima. */
   perluKunci?: boolean
+  /** Kalimatnya dari mikrofon tanpa internet, yang kadang salah menghitung nol. */
+  didengar?: boolean
 }
 
 export const LANGS: Record<Lang, { nama: string; asli: string; html: string; suara: string; device: string }> = {

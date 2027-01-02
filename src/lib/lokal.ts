@@ -55,8 +55,11 @@ export function pilihanInti(punya = navigator.hardwareConcurrency || 4): number[
 async function muat(inti = getState().inti || intiBawaan()): Promise<Wllama> {
   const [{ Wllama, LoggerWithoutDebug }, isi] = await Promise.all([import('@wllama/wllama'), isiBerkas('terjemah', 'model')])
   const w = new Wllama({ default: new URL(wllamaUrl, location.href).href }, { logger: LoggerWithoutDebug })
-  ingat.pasang()
+  // Aplikasi yang ditutup selagi di latar belakang bukan bukti memori penuh, jadi tandanya hanya ada selagi tampil.
+  const tandai = () => (document.hidden ? ingat.lepas() : ingat.pasang())
   const pergi = () => ingat.lepas()
+  tandai()
+  document.addEventListener('visibilitychange', tandai)
   addEventListener('pagehide', pergi)
   try {
     await w.loadModel([isi], {
@@ -72,14 +75,18 @@ async function muat(inti = getState().inti || intiBawaan()): Promise<Wllama> {
     void w.exit().catch(() => {})
     throw e
   } finally {
+    document.removeEventListener('visibilitychange', tandai)
     removeEventListener('pagehide', pergi)
     ingat.lepas()
   }
 }
 
+// Model lama harus benar-benar lepas dulu. Dua model sekaligus (2,6 GB) membuat Android menutup aplikasi.
+let pelepasan: Promise<void> = Promise.resolve()
+
 export function siapkan(inti?: number): Promise<Wllama> {
   if (!mesin) {
-    const m = muat(inti)
+    const m = pelepasan.then(() => muat(inti))
     mesin = m
     m.catch(() => {
       if (mesin === m) mesin = null
@@ -89,10 +96,11 @@ export function siapkan(inti?: number): Promise<Wllama> {
 }
 export const sudahDimuat = () => mesin !== null
 
-export async function lepaskan() {
+export function lepaskan(): Promise<void> {
   const m = mesin
   mesin = null
-  await (await m?.catch(() => null))?.exit().catch(() => {})
+  if (m) pelepasan = pelepasan.then(async () => void (await (await m.catch(() => null))?.exit().catch(() => {})))
+  return pelepasan
 }
 
 let sibuk = 0
@@ -132,8 +140,9 @@ async function hasilkan(w: Wllama, perintah: string, o: { maks: number; signal?:
   const jam = setInterval(() => {
     if (!document.hidden && ++diam > (mentah ? DIAM : batasAwal())) macet()
   }, 1000)
-  // Tombol Batal juga tidak boleh menunggu mesin yang macet.
-  const batal = () => setTimeout(() => macet(), 4000)
+  // Tombol Batal juga tidak boleh menunggu mesin yang macet. Di HP lambat, membaca kalimat saja bisa beberapa detik,
+  // jadi batasnya mengikuti kecepatan HP supaya mesin yang sehat tidak ikut dimatikan.
+  const batal = () => setTimeout(() => macet(), Math.max(8, awalTerlama * 2.5) * 1000)
   o.signal?.addEventListener('abort', batal, { once: true })
   const jalan = async () => {
     const alir = await w.createChatCompletion({ messages: [{ role: 'user', content: perintah }], max_tokens: o.maks, temperature: 0, stream: true, abortSignal: o.signal })
@@ -179,7 +188,7 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
       const sopan = o.tone === 'tamu' || o.tone === 'atasan'
       const sendiri = getState().istilah
       let hasil = ''
-      for (const bagian of pecah(mudahkan(text, from), from)) {
+      for (const bagian of pecah(mudahkan(text, from, to), from)) {
         o.signal?.throwIfAborted()
         if (!bagian.trim()) {
           hasil += bagian

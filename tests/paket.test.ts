@@ -14,7 +14,7 @@ describe('bahasa chat sebelum diterjemahkan', () => {
     expect(bakukan('Kok lama sih?')).toBe('Kenapa lama?')
     expect(bakukan('Besok aku masuk jam 6, klo ujan di dalem?')).toBe('Besok aku masuk kerja jam 6, kalau hujan di dalam?')
     expect(bakukan('Kasih aku yang tidak pedas, terima kasih')).toBe('Beri aku yang tidak pedas, terima kasih')
-    expect(bakukan('Ibuku guru, aku orang Bali')).toBe('Ibuku adalah guru, aku adalah orang Bali')
+    expect(bakukan('Ibuku guru, aku orang Bali')).toBe('Ibu saya adalah guru, aku adalah orang Bali')
     expect(bakukan('Tamu masuk jam 3. ')).toBe('Tamu masuk jam 3.')
     expect(bakukan('Aku masuk jam 6, tamunya jam 7')).toBe('Aku masuk kerja jam 6, tamunya jam 7')
     expect(bakukan('gatau naronya dmn')).toBe('tidak tahu menaruhnya di mana')
@@ -230,7 +230,11 @@ describe('unduhan paket', () => {
   const tunggu = async (p: Promise<unknown>) => {
     let beres = false
     void p.finally(() => (beres = true))
-    while (!beres) await vi.advanceTimersByTimeAsync(1000)
+    // Waktu tiruan berjalan jauh lebih cepat daripada hitungan SHA-256, jadi pekerjaan nyata diberi giliran dulu.
+    while (!beres) {
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r))
+      await vi.advanceTimersByTimeAsync(1000)
+    }
   }
   afterEach(() => vi.doUnmock('../src/data/paket'))
 
