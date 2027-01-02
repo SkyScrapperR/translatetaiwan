@@ -137,6 +137,9 @@ const TAWA: Record<Lang, [RegExp, string]> = {
 
 const HARIAN = new Map(HARIAN_ZH.flatMap(([zh, id]) => zh.split('|').map((k) => [k, id[0]!.toUpperCase() + id.slice(1) + (/嗎$|^要點什麼|^推薦什麼|^幾分熟|^誰|^是誰/.test(k) ? '?' : '')] as const)))
 
+/** Kalimat tanpa sapaan, partikel, dan tanda baca. Yang bertanya diberi tanda, karena "sudah makan" dan "sudah makan?" berbeda di Mandarin. */
+export const intiKalimat = (s: string, l: Lang) => normalize(l === 'id' ? bakukan(s) : s, l).replace(HIAS[l], ' ').replace(/ +/g, ' ').trim() + (bertanya(s, l) ? '?' : '')
+
 function satuKata(text: string, from: Lang, to: Lang): Cocok | undefined {
   if (text.length > 40) return
   if (TAWA[from][0].test(text)) return { teks: TAWA[to][1] }

@@ -1,12 +1,11 @@
 import { mudahkan } from './istilah'
-import { normalize } from './match'
+import { intiKalimat, normalize } from './match'
 import { getState, setState, type Koreksi } from './store'
 import type { Lang, Translation } from './types'
 
 export const MAKS_KOREKSI = 300
 
-/** "Sudah makan." dan "Sudah makan?" berbeda di Mandarin, jadi tanda tanyanya ikut membedakan. */
-const kunci = (s: string, l: Lang) => normalize(s, l) + (/[?？]\s*$/.test(s) ? '?' : '')
+const kunci = intiKalimat
 // Di tengah paragraf kalimatnya sudah dibakukan dulu, jadi bentuk bakunya juga dikenali.
 const kunciRapi = (s: string, dari: Lang, ke: Lang) => [kunci(s, dari), kunci(mudahkan(s, dari, ke), dari)]
 

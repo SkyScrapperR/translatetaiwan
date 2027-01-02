@@ -23,6 +23,12 @@ describe('terjemahan yang dibetulkan sendiri', () => {
     await betulkan({ ...salah, source: 'Kamarnya sudah bersih semua', text: 'x' }, '房間都打掃好了')
     expect(cariKoreksi('Kamarnya sudah bersih semua?', 'id', 'zh')).toBeUndefined()
   })
+  it('sapaan dan partikel tidak menghalangi', async () => {
+    await betulkan({ ...salah, source: 'toiletnya dmn ya kak', text: 'x' }, '廁所在哪裡呀')
+    for (const t of ['Toiletnya di mana ya?', 'toiletnya dimana', 'Toiletnya di mana sih, Bu?']) expect(cariKoreksi(t, 'id', 'zh'), t).toBe('廁所在哪裡呀')
+    expect(cariKoreksi('Toiletnya di sana ya', 'id', 'zh')).toBeUndefined()
+    expect(cariKoreksi('ya', 'id', 'zh')).toBeUndefined()
+  })
   it('menang atas frasa bawaan, dan jalan di tengah daftar', async () => {
     await betulkan({ ...salah, source: 'Terima kasih', text: '謝謝' }, '感謝你喔')
     expect((await translate({ text: 'terima kasih', from: 'id', to: 'zh', tone: 'umum' })).text).toBe('感謝你喔')
