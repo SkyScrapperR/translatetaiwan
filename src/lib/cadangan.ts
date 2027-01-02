@@ -1,7 +1,8 @@
+import { MAKS_KOREKSI } from './koreksi'
 import { DEFAULTS, getState, setState, type State } from './store'
 
 /** Data yang sayang kalau hilang. Kunci AI dan PIN sengaja tidak ikut, karena berkasnya bisa terkirim ke orang lain. */
-const ISI = ['riwayat', 'simpanan', 'kartu', 'istilah', 'latihan', 'pantangan', 'baca', 'lajuSuara', 'suaraOtomatis'] as const
+const ISI = ['riwayat', 'simpanan', 'kartu', 'istilah', 'koreksi', 'latihan', 'pantangan', 'baca', 'lajuSuara', 'suaraOtomatis'] as const
 type Isi = Pick<State, (typeof ISI)[number]>
 const TANDA = 'translatetaiwan-cadangan'
 
@@ -16,7 +17,7 @@ export function buatCadangan(sekarang = new Date()): { nama: string; isi: string
 const teks = (x: unknown, maks = 16_000): x is string => typeof x === 'string' && x.length <= maks
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const BAHASA = ['id', 'zh', 'en']
-const MESIN = ['frasa', 'ai', 'paket', 'hp', 'mymemory']
+const MESIN = ['frasa', 'koreksi', 'ai', 'paket', 'hp', 'mymemory']
 const terjemahan = (x: unknown) =>
   obj(x) && teks(x.source) && teks(x.text) && BAHASA.includes(x.from as string) && BAHASA.includes(x.to as string) && MESIN.includes(x.engine as string) && typeof x.at === 'number' && (x.back === undefined || teks(x.back)) && (x.tip === undefined || teks(x.tip))
 const SAH: { [K in keyof Isi]: (x: unknown) => boolean } = {
@@ -24,6 +25,7 @@ const SAH: { [K in keyof Isi]: (x: unknown) => boolean } = {
   simpanan: terjemahan,
   kartu: (x) => obj(x) && teks(x.key, 100) && teks(x.nama, 200) && teks(x.zh, 200) && teks(x.alamat, 400) && (x.telp === undefined || teks(x.telp, 60)),
   istilah: (x) => Array.isArray(x) && x.length === 2 && x.every((t) => teks(t, 60) && !!t.trim()),
+  koreksi: (x) => obj(x) && teks(x.source) && teks(x.text, 4000) && !!x.source.trim() && !!x.text.trim() && BAHASA.includes(x.from as string) && BAHASA.includes(x.to as string) && typeof x.at === 'number',
   latihan: (x) => obj(x) && typeof x.tingkat === 'number' && typeof x.lagi === 'number',
   pantangan: (x) => teks(x, 30),
   baca: (x) => ['indo', 'pinyin', 'zhuyin'].includes(x as string),
@@ -41,7 +43,7 @@ export function pulihkan(isi: string): { ok: true; jumlah: number } | { ok: fals
   }
   if (!obj(d) || d.jenis !== TANDA || !obj(d.data)) return { ok: false }
   const dari = d.data
-  const daftar = <K extends 'riwayat' | 'simpanan' | 'kartu' | 'istilah' | 'pantangan'>(k: K) => (Array.isArray(dari[k]) ? (dari[k] as unknown[]).filter(SAH[k]) : []) as State[K]
+  const daftar = <K extends 'riwayat' | 'simpanan' | 'kartu' | 'istilah' | 'koreksi' | 'pantangan'>(k: K) => (Array.isArray(dari[k]) ? (dari[k] as unknown[]).filter(SAH[k]) : []) as State[K]
   const gabung = <T,>(a: T[], b: T[], kunci: (x: T) => string) => [...new Map([...b, ...a].map((x) => [kunci(x), x])).values()]
   const s = getState()
   const kunciT = (x: State['riwayat'][number]) => [x.from, x.to, x.source, x.text].join('\0')
@@ -51,13 +53,14 @@ export function pulihkan(isi: string): { ok: true; jumlah: number } | { ok: fals
     simpanan: urut(gabung(s.simpanan, daftar('simpanan'), kunciT)).slice(0, 1000),
     kartu: gabung(s.kartu, daftar('kartu'), (x) => x.key),
     istilah: gabung(s.istilah, daftar('istilah'), (x) => x[0].toLowerCase()).slice(0, 60),
+    koreksi: gabung(s.koreksi, daftar('koreksi'), (x) => [x.from, x.to, x.source].join('\0')).sort((x, y) => y.at - x.at).slice(0, MAKS_KOREKSI),
     pantangan: gabung(s.pantangan, daftar('pantangan'), (x) => x).filter((x) => ['babi', 'sapi', 'seafood', 'kacang', 'susu', 'telur', 'alkohol', 'semua daging'].includes(x)),
     latihan: { ...(obj(dari.latihan) ? Object.fromEntries(Object.entries(dari.latihan).filter(([k, v]) => k.length < 200 && SAH.latihan(v))) : {}), ...s.latihan } as State['latihan'],
   }
   // Pilihan tampilan hanya diambil kalau di HP ini masih bawaan.
   for (const k of ['baca', 'lajuSuara', 'suaraOtomatis'] as const) if (s[k] === DEFAULTS[k] && SAH[k](dari[k])) Object.assign(baru, { [k]: dari[k] })
   setState(baru)
-  return { ok: true, jumlah: daftar('simpanan').length + daftar('riwayat').length + daftar('kartu').length + daftar('istilah').length }
+  return { ok: true, jumlah: daftar('simpanan').length + daftar('riwayat').length + daftar('kartu').length + daftar('istilah').length + daftar('koreksi').length }
 }
 
 /** Lewat menu Bagikan kalau bisa (Drive, LINE, email), selain itu diunduh. */

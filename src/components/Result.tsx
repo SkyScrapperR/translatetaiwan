@@ -1,29 +1,33 @@
 import { useEffect, useState } from 'react'
-import { Check, CircleHelp, Copy, Expand, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
+import { Check, CircleHelp, Copy, Expand, PencilLine, Reply, Snail, Star, TriangleAlert, Volume2 } from 'lucide-react'
 import { mungkinTanya } from '../lib/match'
 import { kalimatRagu, kartuPastikan, periksaRagu, topikPenting } from '../lib/ragu'
 import { speak } from '../lib/speech'
 import { isSaved, toggleSaved, useStore } from '../lib/store'
-import { LANGS, type Engine, type Translation } from '../lib/types'
+import { LANGS, pasti, type Engine, type Translation } from '../lib/types'
+import { Betulkan } from './Betulkan'
 import type { ShowData } from './Show'
 import { Sign } from './Sign'
 import { Ucap } from './Ucap'
 
 const MESIN: Record<Engine, string> = {
   frasa: 'Frasa siap pakai',
+  koreksi: 'Terjemahan yang kamu betulkan sendiri',
   ai: 'Diterjemahkan AI',
   paket: 'Diterjemahkan di HP ini, tanpa internet',
   hp: 'Diterjemahkan Chrome di HP, tanpa internet',
   mymemory: 'Diterjemahkan MyMemory, mesin cadangan. Cek artinya sebelum dipakai.',
 }
 
-export function Result({ t, onShow, onReply, onTanya, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onTanya?(): void; onSettings?(): void; bacaan?: string }) {
+export function Result({ t, onShow, onReply, onTanya, onBetul, onSettings, bacaan }: { t: Translation; onShow(d: ShowData): void; onReply?(): void; onTanya?(): void; onBetul?(t: Translation): void; onSettings?(): void; bacaan?: string }) {
   const s = useStore()
   const [err, setErr] = useState('')
   const [copied, setCopied] = useState(false)
+  const [ubah, setUbah] = useState(false)
   useEffect(() => {
     setErr('')
     setCopied(false)
+    setUbah(false)
   }, [t])
   const say = (pelan = false) => {
     setErr('')
@@ -40,7 +44,7 @@ export function Result({ t, onShow, onReply, onTanya, onSettings, bacaan }: { t:
   }
   const saved = isSaved(s, t)
   const ragu = kalimatRagu(periksaRagu(t))
-  const penting = t.engine !== 'frasa' && topikPenting(t)
+  const penting = !pasti(t.engine) && topikPenting(t)
   return (
     <article className="hasil">
       <Sign text={t.text} lang={t.to} bacaan={bacaan} />
@@ -72,7 +76,7 @@ export function Result({ t, onShow, onReply, onTanya, onSettings, bacaan }: { t:
           {t.back}
         </p>
       )}
-      {t.back && t.from === 'zh' && t.engine !== 'frasa' && (
+      {t.back && t.from === 'zh' && !pasti(t.engine) && (
         <div className={penting ? 'pesan penting' : 'pastikan'}>
           {penting && <span>Ini soal penting. Pastikan dulu ke orangnya sebelum kamu setuju atau bertindak.</span>}
           <button type="button" className="teks" onClick={() => onShow({ text: kartuPastikan(t.back!), lang: 'zh', sumber: `Aku menangkapnya: ${t.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
@@ -81,6 +85,9 @@ export function Result({ t, onShow, onReply, onTanya, onSettings, bacaan }: { t:
       {t.back && t.from !== 'zh' && penting && !ragu.length && <p className="pesan penting"><span>Ini soal penting. Cocokkan dulu arti balik di atas dengan maksudmu sebelum ditunjukkan.</span></p>}
       {t.tip && <p className="tip">{t.tip}</p>}
       {t.to === 'zh' && !bacaan && <Ucap text={t.text} />}
+      {onBetul && (ubah
+        ? <Betulkan t={t} onJadi={onBetul} onBatal={() => setUbah(false)} />
+        : <p className="pastikan"><button type="button" className="teks" onClick={() => setUbah(true)}><PencilLine /> Hasilnya salah? Betulkan</button></p>)}
       <div className="kaki">
         <small>{MESIN[t.engine]}</small>
         {onReply && <button type="button" className="teks" onClick={onReply}><Reply /> Giliran dia menjawab</button>}

@@ -322,6 +322,10 @@ dialog::backdrop { background: rgb(8 18 28 / .6); }
 .pengaturan section:first-of-type { border-top: 0; padding-top: 0; }
 .pengaturan .ai .tombol > p { flex: 1 1 10rem; font-weight: 600; }
 .pengaturan summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: .9375rem; color: var(--tinta-2); text-decoration: underline; text-underline-offset: .2em; }
+.betulkan { display: grid; gap: .7rem; padding: .9rem; border-radius: 8px; background: var(--muka); }
+.betulkan p { margin: 0; }
+.betulkan .minta { font-weight: 700; color: var(--biru); }
+.betulkan textarea { width: 100%; padding: .6rem .8rem; border: 2px solid var(--batas); border-radius: 8px; background: var(--muka); color: var(--tinta); font: inherit; font-size: 1.1875rem; line-height: 1.5; resize: vertical; }
 .istilah ul { width: 100%; background: var(--muka); border-radius: 8px; }
 .istilah li { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: .6rem; padding: .2rem .3rem .2rem .9rem; overflow-wrap: anywhere; }
 .istilah li + li { border-top: 1px solid var(--batas); }

@@ -9,7 +9,7 @@ import { kalimatRagu, kartuPastikan, periksaRagu } from '../lib/ragu'
 import { listen, primeSpeech, speak, stopSpeaking, type Listening } from '../lib/speech'
 import { addHistory, getState, setState, useStore } from '../lib/store'
 import { hangatkanSuara } from '../lib/suara-lokal'
-import { LANGS, type Lang, type Translation } from '../lib/types'
+import { LANGS, pasti, type Lang, type Translation } from '../lib/types'
 
 export interface Message {
   id: number
@@ -70,7 +70,7 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
               {own && m.error && <button type="button" className="teks tanya" onClick={() => onUlang(m)}><RotateCw /> {k.ulang}</button>}
               {/* Di sisi saya, kalimat Mandarin yang diucapkan HP ikut tampil supaya bisa ditiru. */}
               {who === 'saya' && own && m.t?.to === 'zh' && <Reading text={m.t.text} />}
-              {who === 'saya' && own && m.t?.back && <p className="arti-balik"><span>{m.t.engine === 'frasa' ? 'Dipakai frasa' : 'Artinya balik'}</span> {m.t.back}</p>}
+              {who === 'saya' && own && m.t?.back && <p className="arti-balik"><span>{pasti(m.t.engine) ? 'Dipakai frasa' : 'Artinya balik'}</span> {m.t.back}</p>}
               {ragu.map((r) => <p key={r} className="pesan awas"><TriangleAlert /> <span>{r}</span></p>)}
               {who === 'saya' && m.tahan && (
                 <div className="tahan">
@@ -81,7 +81,7 @@ function Pane({ who, lang, messages, mic, interim, kabar, err, onMic, onSend, on
               {who === 'saya' && own && m.t && m === messages.at(-1) && mungkinTanya(m.source, lang) && (
                 <button type="button" className="teks tanya" onClick={() => onTanya(m)}><CircleHelp /> Maksudku bertanya</button>
               )}
-              {who === 'saya' && !own && m.t?.back && m.t.engine !== 'frasa' && (
+              {who === 'saya' && !own && m.t?.back && !pasti(m.t.engine) && (
                 <button type="button" className="teks tanya" onClick={() => onShow({ text: kartuPastikan(m.t!.back!), lang: 'zh', sumber: `Aku menangkapnya: ${m.t!.text}` })}><CircleHelp /> Tanya dia, benar begini?</button>
               )}
               {m.t && !m.tahan && (
@@ -152,7 +152,7 @@ export function Talk({ messages, setMessages, onShow }: { messages: Message[]; s
       const tahan = who === 'saya' && kalimatRagu(periksaRagu(t)).length > 0
       setMessages((m) => m.map((x) => (x.id === id ? { ...x, t, tahan } : x)))
       if (getState().suaraOtomatis && !tahan && ditunggu.current.has(id)) speak(t.text, to).catch((e) => setErr({ who: 'saya', msg: e.message }))
-      if (!t.back && t.engine !== 'frasa') {
+      if (!t.back && !pasti(t.engine)) {
         void balikLokal(t, c.signal).then((back) => {
           if (back && !c.signal.aborted) setMessages((m) => m.map((x) => (x.id === id && x.t ? { ...x, t: { ...x.t, back } } : x)))
         })

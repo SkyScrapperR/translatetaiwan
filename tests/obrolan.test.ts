@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { HARIAN_ID, HARIAN_ZH } from '../src/data/harian'
 import { KOSAKATA_EN_ID, KOSAKATA_ID_EN } from '../src/data/kosakata-en'
-import { bakukan, berapaBanyak, hewanMandarin, perjelasMandarin } from '../src/lib/bahasa-chat'
+import { bakukan, berapaBanyak, hewanMandarin, nomorMandarin, obatIndonesia, perjelasMandarin } from '../src/lib/bahasa-chat'
 import { istilah, mudahkan, rapikan } from '../src/lib/istilah'
 import { terbilang } from '../src/lib/numbers'
+import { cariFrasa } from '../src/lib/match'
 import { jumlahDidengar, kalimatRagu, periksaRagu } from '../src/lib/ragu'
 import type { Lang } from '../src/lib/types'
 
@@ -97,4 +99,44 @@ describe('angka dari mikrofon tanpa internet', () => {
     expect(kalimatRagu(periksaRagu(t))).toEqual([])
     expect(kalimatRagu(periksaRagu({ ...t, didengar: true }))[0]).toContain('12.000 (dua belas ribu)')
   })
+})
+
+describe('ucapan pendek sehari-hari', () => {
+  it('setiap bentuk benar-benar sampai ke penerjemah', () => {
+    const lepas: string[] = []
+    for (const [id, zh] of HARIAN_ID) for (const k of id.split('|')) if (!pakai(`Aku ${k}.`, 'id', 'zh').includes(zh)) lepas.push(`${k} -> ${mudahkan(`Aku ${k}.`, 'id', 'zh')}`)
+    for (const [zh, id] of HARIAN_ZH) for (const k of zh.split('|')) if (!pakai(k, 'zh', 'id').includes(id)) lepas.push(`${k} -> ${mudahkan(k, 'zh', 'id')} ${pakai(k, 'zh', 'id')}`)
+    expect(lepas).toEqual([])
+  })
+  it('aturan minum obat', () => {
+    expect(obatIndonesia('這個藥早晚各吃一顆。')).toEqual([['早晚各吃一顆', '1 butir pagi, 1 butir malam']])
+    expect(obatIndonesia('早中晚飯後一包')).toEqual([['早中晚飯後一包', '1 bungkus pagi, 1 bungkus siang, 1 bungkus malam sesudah makan']])
+    expect(obatIndonesia('早晚溫差大')).toEqual([])
+  })
+  it('kalimat yang bentuknya menipu', () => {
+    expect(bakukan('Nasinya kurang, baru matang lima belas menit lagi.')).toContain('akan matang 15 menit lagi')
+    expect(bakukan('Aku baru datang lima menit yang lalu')).toContain('baru datang')
+    expect(bakukan('Semua telurnya sudah kukupas.')).toContain('sudah aku kupas')
+    expect(bakukan('Kucing itu lucu, kukunya tajam')).toBe('Kucing itu lucu, kukunya tajam')
+    expect(bakukan('Foto kita tadi kirim ke aku ya.')).toBe('Tolong kirim foto kita tadi ke aku.')
+    expect(bakukan('Pintunya macet')).toBe('Pintunya tersangkut')
+    expect(bakukan('Jalannya macet')).toBe('Jalannya macet')
+    expect(perjelasMandarin('洗衣機用完要把水關掉。')).toMatch(/^用完洗衣機以後，/)
+    expect(perjelasMandarin('客人退房後先開窗戶通風。')).toBe('客人退房後，請先開窗戶通風。')
+    expect(perjelasMandarin('請問加一張床要多少錢？')).toBe('加一張床要多少錢？')
+  })
+})
+
+it('perintah pendek dijawab seketika', () => {
+  const j = (t: string) => cariFrasa(t, 'zh', 'id')?.teks
+  expect([j('小聲點喔！'), j('拿得動嗎？'), j('川燙'), j('要點什麼？'), j('下雪了')]).toEqual(['Pelankan suaranya', 'Kuat angkatnya?', 'Rebus sebentar saja', 'Mau pesan apa?', undefined])
+})
+
+it('sapaan di ujung, nomor meja, dan rencana yang ditanyakan', () => {
+  expect(bakukan('Tehnya mau panas atau dingin, Bu?')).toBe('Tehnya mau panas atau dingin?')
+  expect(bakukan('Ini buat ibu?')).toContain('ibu')
+  expect(nomorMandarin('Ini pesanan meja empat')).toEqual([['meja empat', '4號桌']])
+  expect(nomorMandarin('Meja empat orang, kamar 210')).toEqual([['kamar 210', '210號房']])
+  expect(bakukan('Besok kita jadi naik gunung nggak?')).toBe('Apakah besok kita tetap naik gunung?')
+  expect(bakukan('Jadi gimana, kamu ikut nggak?')).not.toContain('tetap')
 })

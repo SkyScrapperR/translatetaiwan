@@ -20,6 +20,10 @@ Setelah aplikasi dipasang ke layar utama Android, Translate TW muncul di menu **
 
 Di **Pengaturan** bisa ditambah nama teman kerja, tempat, atau kata yang sering salah, misalnya Bu Lin 林姐. Dipakai penerjemah di HP, AI, dan pengenal suara.
 
+### Betulkan sendiri
+
+Kalau hasilnya salah, ketuk **Hasilnya salah? Betulkan**, lalu tulis yang benar. Bisa juga HP-nya disodorkan ke orang Taiwan untuk diketik atau diucapkan. Sejak itu kalimat yang sama, termasuk versi santai dan arah sebaliknya, langsung memakai tulisanmu, tanpa internet pun bisa. Daftarnya ada di **Pengaturan**, bisa dihapus, disalin semua, dan ikut cadangan.
+
 ### Supaya tidak salah paham
 
 - Kalau angka, jam, hari, larangan, kata "tidak", atau bahan pantangan dari kalimat asal tidak muncul di hasil, ada peringatan. Di Ngobrol kalimat itu **ditahan**: belum tampil dan belum diucapkan ke lawan bicara sampai kamu mengizinkan.
@@ -75,13 +79,13 @@ Buka aplikasi lewat Wi-Fi, ketuk **Unduh semua** (1,22 GB), tunggu sampai kartun
 **Terjemahan**
 
 - Butuh Chrome di Android dengan RAM 6 GB ke atas. Saat dipakai, model menempati sekitar 1,5 GB memori. Di iPhone paket ini belum pernah dicoba dan bisa jadi tidak kuat, jadi yang ditawarkan di layar utama hanya mikrofon dan foto. Baca foto sudah diuji di mesin Safari (WebKit).
-- Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Kecepatan di HP belum diukur.
+- Di komputer uji 2 inti, satu kalimat selesai 3 sampai 6 detik dan kalimat pertama sekitar 9 detik. Dengan prosesor yang dibatasi setengah inti, kalimat panjang selesai dalam 23 sampai 40 detik tanpa macet. Kecepatan di HP belum diukur.
 - Modelnya [Tencent Hy-MT3 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B) (Apache-2.0) dalam [versi GGUF Q4_K_S buatan mradermacher](https://huggingface.co/mradermacher/Hy-MT3-1.8B-i1-GGUF), dijalankan dengan [wllama](https://github.com/ngxson/wllama) (MIT).
-- Model sekecil ini tidak mengenal banyak kata sehari-hari. Lebih dari 5.000 kata diuji satu per satu di dua arah, dan yang jawabannya salah, misalnya bayam menjadi 巴亞姆 atau 膝蓋 menjadi siku, dicatat di `src/data/kosakata.ts` dan `src/data/istilah.ts` (sekitar 2.200 baris, termasuk tempat di Taiwan). Padanan English untuk sekitar 400 kata ada di `src/data/kosakata-en.ts`. Kata yang cocok dikirim bersama kalimatnya, paling banyak delapan.
+- Model sekecil ini tidak mengenal banyak kata sehari-hari. Lebih dari 5.000 kata diuji satu per satu di dua arah, dan yang jawabannya salah, misalnya bayam menjadi 巴亞姆 atau 膝蓋 menjadi siku, dicatat di `src/data/kosakata.ts` dan `src/data/istilah.ts` (sekitar 2.200 baris, termasuk tempat di Taiwan). Padanan English untuk sekitar 400 kata ada di `src/data/kosakata-en.ts`. Keluhan badan, kejadian, dan perintah kerja yang pendek ada di `src/data/harian.ts`: sekitar 830 ucapan pendek diuji, dan hampir 300 yang salah atau janggal dicatat di sana. Perintah Mandarin yang persis sama dijawab seketika tanpa model. Kata yang cocok dikirim bersama kalimatnya, paling banyak delapan.
 - Mesinnya jarang sekali bisa berhenti menjawab. Ada penjaga yang menyalakannya ulang lalu mengulang kalimatnya.
 - Sebelum diterjemahkan, `src/lib/bahasa-chat.ts` merapikan kalimatnya: bahasa chat dibakukan ("klo bs bentar"), "jam setengah tujuh" dihitung menjadi 6:30, 三百五 menjadi 350, dan 每週三 menjadi setiap hari Rabu. Kalimat lisan yang panjang dipotong di kata sambung, nomor daftar serta nama pengirim chat LINE dibiarkan utuh, dan balasan satu dua kata dijawab dari daftar di `src/data/pendek.ts`.
 - Setelah menerjemahkan, aplikasi memeriksa apakah kata pentingnya muncul di hasil dengan kamus kecil di `src/data/kamus.ts`. Kalau ada yang hilang, kalimatnya diulang sekali dengan kata itu sebagai istilah. Contohnya "beras tinggal sedikit" yang sempat menjadi 蘋果 (apel). Hanya benda, sifat, dan waktu yang diperiksa; kata kerja sengaja tidak, karena memaksakannya bisa merusak hasil yang sudah benar.
-- Diuji dengan lebih dari 800 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 70 kalimat terakhir yang belum pernah dipakai, 6 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
+- Diuji dengan lebih dari 1.100 kalimat kerja, jalan-jalan, dan percakapan yang ditulis khusus untuk pengujian. Pada 60 kalimat terakhir yang belum pernah dipakai, 7 salah arti dan beberapa terdengar kaku. Yang ketahuan salah sudah diperbaiki, tetapi kalimat lain tetap bisa meleset.
 - Hasil diberi peringatan kalau angka, hari, larangan, atau bahan seperti babi, sapi, udang, kacang, dan alkohol dari kalimat asal tidak muncul.
 
 ## Menyalakan AI (tidak wajib)
@@ -116,6 +120,7 @@ npm run dev        # http://localhost:5173
 npm test           # tes logika dan server
 npm run build && npm run e2e   # tes alur di Chrome
 MODEL=/folder/model node e2e/offline.mjs   # tes semua paket offline dengan model asli
+MODEL=/folder/model node e2e/kalimat.mjs daftar.txt   # terjemahkan daftar kalimat untuk dinilai
 ```
 
 Variabel yang tersedia ada di `.env.example`.
@@ -149,6 +154,10 @@ tests/ e2e/   tes
 ```
 
 Menambah frasa cukup satu baris di `src/data/phrases.ts`; cara bacanya dibuat otomatis.
+
+### Memperbaiki kata tanpa memasang apa pun
+
+Buka `src/data/harian.ts` di GitHub, ketuk ikon pensil, lalu tambah satu baris, misalnya `keselek|tersedak=噎到了` di bagian `ID` atau `小聲點=pelankan suaranya` di bagian `ZH`. Setelah **Commit changes**, Vercel memasang versi barunya sendiri dalam sekitar satu menit.
 
 ## Sumber
 

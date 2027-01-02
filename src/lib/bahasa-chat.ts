@@ -182,7 +182,13 @@ export function jamMandarin(id: string): [string, string][] {
 }
 
 /** "meja 4" pernah menjadi 四人桌 (meja untuk empat orang), jadi nomor meja dan kamar ditulis lengkap. */
-export const nomorMandarin = (id: string): [string, string][] =>
+const KECIL = ['satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas', 'dua belas']
+export const nomorMandarin = (id: string): [string, string][] => [
+  // "Meja empat" pernah menjadi 四人桌 (meja untuk empat orang).
+  ...[...id.matchAll(new RegExp(`(?<!\\p{L})meja (${[...KECIL].reverse().join('|')})(?!\\p{L}| (?:belas|puluh|ratus|orang|kursi|buah))`, 'giu'))].map((m): [string, string] => [m[0], `${KECIL.indexOf(m[1]!.toLowerCase()) + 1}號桌`]),
+  ...nomorAngka(id),
+]
+const nomorAngka = (id: string): [string, string][] =>
   [...id.matchAll(/(?<!\p{L})(meja|kamar)(?: nomor| no\.?)? (\d{1,4})(?![\d.,:]*\d| *(?:orang|kursi))/giu)].map((m) => [m[0], m[2] + (m[1]!.toLowerCase() === 'meja' ? '號桌' : '號房')])
 
 /** "uang dua puluh ribu" pernah menjadi 20000錢. Mata uangnya selalu dolar Taiwan kecuali disebut lain. */
@@ -254,7 +260,7 @@ export function bakukan(asal: string): string {
     .replace(/(?<![\d.,])(\d+(?:[.,]\d)?) ?(?:rb|ribu)(?!\p{L})(?! *\p{N})/giu, (_, n: string) => String(Math.round(+n.replace(',', '.') * 1000)))
     .replace(/^(?:pak|bu|bapak|ibu)(?: sopir)?, +(?=\p{L})/iu, '')
     .replace(/^(?:kak|kakak|mas|mbak|bang|bro|sis|gan|min)[, ]+(?=\p{L})/iu, '')
-    .replace(/(?:, *(?:kak|mas|mbak|bang|bro|sis|gan|min)| +(?:kak|mbak|bro|sis))(?=\s*[.?!]*$)/iu, '')
+    .replace(/(?:, *(?:kak|mas|mbak|bang|bro|sis|gan|min|bu|pak|ibu|bapak|om|tante)| +(?:kak|mbak|bro|sis))(?=\s*[.?!]*$)/iu, '')
     .replace(/(?<!\p{L})(?:wk){2,}w?k?(?!\p{L})|(?<!\p{L})(?:he){2,}(?!\p{L})|(?<!\p{L})(?:ha){2,}h?(?!\p{L})/giu, '')
     .replace(/(?<=\p{L})[, ]+(?:deh|dong|donk|sih|nih|tuh|loh|lho|lah|yaa+)(?!\p{L})/giu, '')
     .replace(/(?<![\p{L}-])kok(?= \p{L})/giu, (k) => besar(k, 'kenapa'))
@@ -289,6 +295,21 @@ export function bakukan(asal: string): string {
     .replace(/(?<!\p{L})(di\p{L}{3,}) bagaimana(?=\s*(?:ya|bu|pak)?\s*\?)/giu, 'bagaimana cara $1')
     // "Ada orang asing masuk kamarku" bukan soal turis.
     .replace(/orang asing(?= (?:masuk|yang masuk|mengikuti|ngikutin|mengetuk|ketuk|ngetuk|mendekat|mengintip|ngintip))/giu, 'orang tidak dikenal')
+    // "Sudah kukupas" dibaca sebagai satu kata asing.
+    .replace(/(?<![\p{L}-])ku(?=(?:kupas|potong|cuci|masak|taruh|ambil|bawa|buang|beli|bayar|kirim|simpan|pakai|isi|buka|tutup|lap|sapu|pel|kerjakan|bersihkan|siapkan|rapikan|antar|jemput|tunggu|lihat|dengar|baca|tulis|coba|cek|periksa|hitung|angkat|pindahkan|letakkan|jemur|setrika|lipat|rebus|goreng|panaskan|kembalikan|tanyakan|sampaikan|hubungi|telepon|bantu|minta|beri|kira|habiskan|selesaikan|perbaiki|matikan|nyalakan)(?!\p{L}))/giu, (k) => besar(k, 'aku '))
+    // "Fotonya kirim ke aku ya" adalah permintaan, bukan kabar bahwa fotonya sudah dikirim.
+    .replace(/^((?:\p{L}+ ){1,6})(kirim|antar|bawa|taruh)( ke (?:aku|saya|sini|situ))(?: ya| dong)[.!]?$/iu, (_, apa: string, k: string, ke: string) => `Tolong ${k} ${apa[0]!.toLowerCase()}${apa.slice(1).trim()}${ke}.`)
+    // Pintu yang macet bukan kena macet di jalan, dan lampu yang putus bukan tali.
+    .replace(/(?<!\p{L})((?:pintu|mesin|laci|jendela|keran|kunci|resleting|printer|roda|setir|stir)(?:nya)?(?: kamar(?:nya)?)?) macet(?!\p{L})/giu, '$1 tersangkut')
+    .replace(/(?<!\p{L})((?:lampu|bohlam)(?:nya)?) putus(?!\p{L})/giu, '$1 mati')
+    // "Balikin payung" berarti mengembalikan, sedangkan "balikin ikannya" di wajan berarti membalik.
+    .replace(/(?<!\p{L})(?:balikin|balikkan|ngembaliin|kembaliin)(?= (?:payung|kunci|uang|buku|handuk|sepeda|motor|helm|keranjang|kartu|barang|HP|hp|charger|pulpen|jaket|piring|baju|kotak|ember))/giu, (k) => besar(k, 'kembalikan'))
+    // "Besok kita jadi naik gunung nggak?" menanyakan rencananya, tetapi pernah menjadi "besok kita naik gunung, kan".
+    .replace(/^((?:\p{L}+ ){1,4})jadi ((?:\p{L}+ ?){1,5}) tidak\?$/iu, (_, a: string, b: string) => `Apakah ${a[0]!.toLowerCase()}${a.slice(1)}tetap ${b}?`)
+    // "Baru matang 15 menit lagi" berarti belum matang, tetapi pernah menjadi "baru matang 15 menit".
+    .replace(/(?<!\p{L})baru(?= \p{L}+(?: \p{L}+)? (?:\p{N}+|se|setengah)? ?(?:\p{L}+ )?(?:menit|jam|hari|minggu|bulan) lagi)/giu, 'akan')
+    // "Naik bus, harus pindah di mana?" menanyakan tempat ganti kendaraan.
+    .replace(/(?<=(?:naik|(?<!\p{L})bus|kereta|MRT)[^.?!]*(?<!\p{L}))pindah(?= (?:di mana|di stasiun|di|berapa kali))/giu, 'ganti kendaraan')
     // "Habis itu" pernah menjadi 沒有了之後 (habis = tidak ada lagi), dan "cuma" menjadi "Friday".
     .replace(/(?<!\p{L})(?:habis|abis|udah|sudah) itu(?= \p{L}|,)/giu, (w) => besar(w, 'setelah itu'))
     .replace(/(?<!\p{L})cuma(?!\p{L})/giu, (w) => besar(w, 'hanya'))
@@ -320,6 +341,13 @@ const HAN = '[一二兩三四五六七八九十百千萬零]'
  */
 export const perjelasMandarin = (zh: string) =>
   angkaJelas(zh.replace(/ㄏ{2,}/g, '哈哈')
+    // "三餐飯後各吃一包" pernah menjadi "setelah makan tiga kali".
+    .replace(/三餐(?=飯前|飯後|餐前|餐後|各)/g, '早上、中午、晚上')
+    // "請問" di depan pertanyaan pernah menjadi "mohon tanyakan".
+    .replace(/(?<=^|[，。！？\n]\s*)請問[，,]?(?=\p{Script=Han}[^。！\n]*[？?])/gu, '')
+    // "洗衣機用完要…" kehilangan bendanya, dan "客人退房後先…" dikira tamunya yang mengerjakan.
+    .replace(/(?<=^|[，。！？\n])(\p{Script=Han}{2,5}?)用完(?=要|請|記得|就)/gu, '用完$1以後，')
+    .replace(/(?<=^|[，。！？\n])(客人\p{Script=Han}{1,6}(?:以後|之後|後))先(?=\p{Script=Han})/gu, '$1，請先')
     // "這班車不到台北" berarti tidak lewat sana, tetapi pernah menjadi "belum sampai".
     .replace(/((?:這|那)[班輛台]車|公車|火車|客運)不到(?=\p{Script=Han})(?![一二兩三四五六七八九十])/gu, '$1不會開到').replace(/(?<![\d])([1-9])大([1-9])小(?![\p{L}])/gu, '大人$1位、小孩$2位'))
 // "一個八十" tanpa satuan uang dibaca model sebagai "delapan puluh satu".
@@ -337,6 +365,16 @@ export const hewanMandarin = (id: string): [string, string][] =>
   /(?<!\p{L})(?:lepas|kabur|kandang|ekor|liar|lahir|melahirkan|beranak|peternakan|gembala|menggembala|rumput|beri makan|memberi makan|elus|mengelus|dipelihara|pelihara)(?!\p{L})/iu.test(id) && !/masak|goreng|bakar|daging|porsi|sate|bumbu|menu|(?<!beri )makan (?:sapi|kambing|domba|ayam|babi|bebek)/i.test(id)
     ? HEWAN
     : []
+
+const BUTIR: Record<string, string> = { 顆: 'butir', 粒: 'butir', 錠: 'tablet', 包: 'bungkus', 匙: 'sendok' }
+const KALA: [RegExp, string[]][] = [[/^(?:早晚)/, ['pagi', 'malam']], [/^(?:早中晚|早午晚)/, ['pagi', 'siang', 'malam']]]
+/** Aturan minum obat: 早晚各吃一顆 pernah menjadi "satu kali pagi", padahal satu butir. */
+export const obatIndonesia = (zh: string): [string, string][] =>
+  [...zh.matchAll(new RegExp(`(早晚|早中晚|早午晚)(飯前|飯後|餐前|餐後)?各?(?:吃|服用|服)?(${HAN}|半|\\d)([顆粒錠包匙])`, 'gu'))].map((m) => {
+    const n = m[3] === '半' ? 'setengah' : String(angka(m[3]!))
+    const makan = m[2] ? (/前/.test(m[2]) ? ' sebelum makan' : ' sesudah makan') : ''
+    return [m[0], KALA.find(([r]) => r.test(m[1]!))![1].map((k) => `${n} ${BUTIR[m[4]!]} ${k}`).join(', ') + makan]
+  })
 
 /** 多二十分鐘 berarti "dua puluh menit lebih lama", bukan "lebih dari dua puluh menit". */
 export const lebihLama = (zh: string): [string, string][] =>

@@ -16,6 +16,9 @@ export interface Saved extends Translation {
   at: number
 }
 
+/** Kalimat yang dibetulkan pengguna, dipakai lagi setiap kalimat yang sama muncul. */
+export type Koreksi = Pick<Saved, 'source' | 'from' | 'to' | 'text' | 'at'>
+
 /** Satu hasil pemeriksaan HP. */
 export interface Butir {
   kunci: string
@@ -51,6 +54,8 @@ export interface State {
   latihan: Record<string, Ingatan>
   /** Nama orang, tempat, atau istilah kerja yang diajarkan pengguna: [Indonesia, Mandarin]. */
   istilah: [id: string, zh: string][]
+  /** Kalimat yang terjemahannya dibetulkan pengguna. */
+  koreksi: Koreksi[]
   /** Jumlah inti prosesor tercepat untuk menerjemahkan di HP ini, hasil Cek HP. 0 berarti belum diukur. */
   inti: number
   laporan: Laporan | null
@@ -74,6 +79,7 @@ export const DEFAULTS: State = {
   kunciGroq: '',
   latihan: {},
   istilah: [],
+  koreksi: [],
   inti: 0,
   laporan: null,
   ajakanCekDitutup: false,
@@ -92,9 +98,10 @@ export function sehat(raw: unknown): State {
       if (d === null ? v === null || (typeof v === 'object' && !Array.isArray(v)) : typeof v === typeof d && v !== null && Array.isArray(v) === Array.isArray(d)) hasil[k] = v
     }
   const s = hasil as unknown as State
-  const utuh = (x: Saved) => !!x && typeof x.source === 'string' && typeof x.text === 'string' && x.from in LANGS && x.to in LANGS
+  const utuh = (x: Koreksi) => !!x && typeof x.source === 'string' && typeof x.text === 'string' && x.from in LANGS && x.to in LANGS
   s.riwayat = s.riwayat.filter(utuh)
   s.simpanan = s.simpanan.filter(utuh)
+  s.koreksi = s.koreksi.filter(utuh)
   s.istilah = s.istilah.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string')
   s.kartu = s.kartu.filter((x) => !!x && typeof x.zh === 'string' && typeof x.nama === 'string')
   if (s.laporan && !Array.isArray(s.laporan.butir)) s.laporan = null

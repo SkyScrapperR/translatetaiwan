@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Check, Copy, Trash2 } from 'lucide-react'
+import { hapusKoreksi, tulisKoreksi } from '../lib/koreksi'
 import { setState, useStore } from '../lib/store'
+import { LANGS } from '../lib/types'
 
 export const MAKS_ISTILAH = 60
 
@@ -48,6 +50,35 @@ export function Istilah() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  )
+}
+
+/** Kalimat yang dibetulkan lewat tombol di hasil terjemahan. */
+export function KoreksiSaya() {
+  const { koreksi } = useStore()
+  const [salin, setSalin] = useState<'' | 'ya' | 'gagal'>('')
+  return (
+    <section className="istilah">
+      <h3>Kalimat yang kubetulkan</h3>
+      {koreksi.length === 0 ? (
+        <p>Belum ada. Kalau hasil terjemahan salah, ketuk “Hasilnya salah? Betulkan” di bawahnya. Aplikasi akan memakai tulisanmu setiap kalimat itu muncul lagi.</p>
+      ) : (
+        <>
+          <p>{koreksi.length} kalimat. Dipakai sebelum mesin terjemahan mana pun, juga tanpa internet.</p>
+          <ul>
+            {koreksi.map((x) => (
+              <li key={`${x.from}${x.to}${x.source}`}>
+                <span lang={LANGS[x.from].html}>{x.source}</span>
+                <span lang={LANGS[x.to].html}>{x.text}</span>
+                <button type="button" className="ikon kecil" aria-label={`Hapus pembetulan ${x.source}`} onClick={() => hapusKoreksi(x)}><Trash2 /></button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="kedua" onClick={() => void navigator.clipboard.writeText(tulisKoreksi(koreksi)).then(() => setSalin('ya'), () => setSalin('gagal'))}>{salin === 'ya' ? <Check /> : <Copy />} {salin === 'ya' ? 'Tersalin' : 'Salin semua'}</button>
+          {salin === 'gagal' && <p className="pesan salah" role="alert">Browser belum mengizinkan menyalin. Pakai Simpan cadangan di bawah.</p>}
+        </>
       )}
     </section>
   )

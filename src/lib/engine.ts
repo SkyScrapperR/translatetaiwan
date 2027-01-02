@@ -1,4 +1,5 @@
 import { deviceState, deviceTranslate } from './device'
+import { cariKoreksi } from './koreksi'
 import { lokalSiap, siapkan, terjemahLokal, type Tahap } from './lokal'
 import { cariFrasa } from './match'
 import { paketDiperiksa } from './paket'
@@ -112,6 +113,8 @@ export async function translate(r: Request): Promise<Translation> {
 
   // Emoji, angka, dan nomor telepon tidak perlu diterjemahkan.
   if (!/\p{L}/u.test(text)) return done('frasa', { text })
+  const milikku = cariKoreksi(text, r.from, r.to)
+  if (milikku) return done('koreksi', { text: milikku })
   const hit = cariFrasa(text, r.from, r.to)
   if (hit) return done('frasa', { text: hit.teks, back: hit.asli, tip: hit.frasa?.note })
 

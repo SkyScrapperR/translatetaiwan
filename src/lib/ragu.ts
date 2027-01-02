@@ -1,7 +1,7 @@
 import { angkaDigit, bakukan, jamMandarin, perjelasMandarin } from './bahasa-chat'
 import { kataHilang } from './cek'
 import { digitNumbers, missingNumbers, parseChineseNumber, terbilang } from './numbers'
-import type { Lang, Translation } from './types'
+import { pasti, type Lang, type Translation } from './types'
 
 /**
  * Tanda-tanda hasil terjemahan meleset yang bisa diperiksa tanpa mengerti kalimatnya: angka, jam, hari, larangan,
@@ -56,7 +56,7 @@ export interface Ragu {
 
 export function periksaRagu(t: Translation): Ragu {
   const dengar = t.didengar ? jumlahDidengar(t.source, t.from) : []
-  if (t.engine === 'frasa') return { dengar, angka: [], kata: [], sangkal: false }
+  if (pasti(t.engine)) return { dengar, angka: [], kata: [], sangkal: false }
   const rapi = t.from === 'id' ? bakukan(t.source) : t.from === 'zh' ? perjelasMandarin(t.source) : t.source
   // "jam setengah tujuh" diperiksa sebagai 6 dan 30.
   let hitung = rapi

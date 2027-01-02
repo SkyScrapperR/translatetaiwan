@@ -1,6 +1,7 @@
 import type { Wllama } from '@wllama/wllama'
 import { terjemahBagian } from './alur'
 import { mudahkan, pecah } from './istilah'
+import { cariKoreksi } from './koreksi'
 import { cariFrasa } from './match'
 import { isiBerkas, paketSiap, wllamaUrl } from './paket'
 import { getState } from './store'
@@ -194,7 +195,7 @@ export function terjemahLokal(text: string, from: Lang, to: Lang, o: { tone?: To
           hasil += bagian
           continue
         }
-        const rapi = cariFrasa(bagian, from, to)?.teks ?? await terjemahBagian(bagian.trim(), from, to, {
+        const rapi = cariKoreksi(bagian, from, to) ?? cariFrasa(bagian, from, to)?.teks ?? await terjemahBagian(bagian.trim(), from, to, {
           sendiri,
           sopan,
           // Saat mengulang, hasil pertama tetap tampil sampai yang kedua selesai.

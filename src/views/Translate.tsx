@@ -280,7 +280,7 @@ export function Translate({ aktif, draft, setDraft, onShow, onSettings }: {
             {error.kode === 'pin' && <button type="button" className="teks" onClick={onSettings}>Pasang AI</button>}
           </div>
         )}
-        {result && <Result t={result} onShow={onShow} onReply={reply} onTanya={() => void run(result.source.trim() + '?', undefined, result.didengar)} onSettings={onSettings} />}
+        {result && <Result t={result} onShow={onShow} onReply={reply} onTanya={() => void run(result.source.trim() + '?', undefined, result.didengar)} onBetul={(x) => { abort.current?.abort(); set({ result: x }) }} onSettings={onSettings} />}
         <Paket utama />
         {paket.terjemah.siap && paket.suara.siap && !laporan && !ajakanCekDitutup && !result && !busy && (
           <div className="pesan ajak">

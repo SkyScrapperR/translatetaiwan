@@ -8,7 +8,7 @@ import type { Lang, ReadingMode } from '../lib/types'
 import { usePaket } from '../lib/paket'
 import { pasangAplikasi, usePasang } from '../lib/pasang'
 import { Dialog } from './Dialog'
-import { Istilah } from './Istilah'
+import { Istilah, KoreksiSaya } from './Istilah'
 import { Paket } from './Paket'
 
 const CekHp = lazy(() => import('./CekHp'))
@@ -126,6 +126,7 @@ export function Settings({ onClose }: { onClose(): void }) {
       {!paket.terjemah.siap && <Bawaan />}
       <Suspense fallback={null}><CekHp /></Suspense>
       <Istilah />
+      <KoreksiSaya />
       {bisaPasang && (
         <section>
           <h3>Pasang ke layar utama</h3>

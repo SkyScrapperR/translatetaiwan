@@ -1,4 +1,5 @@
 import { ALIAS } from '../data/alias'
+import { HARIAN_ZH } from '../data/harian'
 import { jawabPendek } from '../data/pendek'
 import { PHRASES, type Phrase } from '../data/phrases'
 import { bakukan } from './bahasa-chat'
@@ -134,6 +135,8 @@ const TAWA: Record<Lang, [RegExp, string]> = {
   zh: [/^[哈呵嘿嘻ㄏ]{2,}\P{L}*$/u, '哈哈哈'],
 }
 
+const HARIAN = new Map(HARIAN_ZH.flatMap(([zh, id]) => zh.split('|').map((k) => [k, id[0]!.toUpperCase() + id.slice(1) + (/嗎$|^要點什麼|^推薦什麼|^幾分熟|^誰|^是誰/.test(k) ? '?' : '')] as const)))
+
 function satuKata(text: string, from: Lang, to: Lang): Cocok | undefined {
   if (text.length > 40) return
   if (TAWA[from][0].test(text)) return { teks: TAWA[to][1] }
@@ -142,6 +145,8 @@ function satuKata(text: string, from: Lang, to: Lang): Cocok | undefined {
   for (const k of [n, n.replace(HIAS[from], ' ').replace(/ +/g, ' ').trim()]) {
     const teks = k && jawabPendek(k, from, to, tanya)
     if (teks) return { teks }
+    // Perintah pendek dijawab seketika, tanpa menunggu model.
+    if (from === 'zh' && to === 'id' && HARIAN.has(k)) return { teks: HARIAN.get(k)! }
   }
 }
 
